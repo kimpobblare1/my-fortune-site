@@ -323,3 +323,4 @@ figure{margin:24px 0 0}figcaption b{display:block;font-size:19px}figcaption span
 .go{display:inline-block;margin-top:6px;padding:13px 20px;background:var(--ink);color:#fff!important;font-weight:700;text-decoration:none!important}
 @media(hover:hover){.tools-nav a:hover{background:#f6c430}}
 .often{color:var(--soft);font-size:16px}.past .ranks td{line-height:1.5}
+.go{margin-top:14px}

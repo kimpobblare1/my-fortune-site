@@ -34,7 +34,7 @@ pub fn page(ctx: &Ctx) -> Markup {
                     button #random type="button" { "무작위로 고르기" }
                     button #clear type="button" { "모두 지우기" }
                 }
-                button #go type="button" disabled { "당첨 이력 보기" }
+                button #go type="button" disabled { "역대 당첨 확인하기" }
                 noscript { p { "이 기능은 자바스크립트를 켜야 쓸 수 있어요." } }
             }
         }

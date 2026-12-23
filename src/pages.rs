@@ -145,7 +145,7 @@ fn read_head(title: Markup) -> Markup {
 /// 로또 도구로 가는 큰 버튼
 fn tools(ctx: &Ctx) -> Markup {
     html! { @if ctx.check { nav.tools-nav aria-label="로또 도구" {
-        @if ctx.check { a href=(crate::check_page::PATH) { b { "내 번호 당첨 이력" } span { "내 번호가 지난 회차에서 몇 등이었는지 찾아요" } } }
+        @if ctx.check { a href=(crate::check_page::PATH) { b { "내 번호 역대 당첨 확인" } span { "1회부터 지금까지 당첨된 적이 있는지 찾아요" } } }
     } } }
 }
 
@@ -388,7 +388,7 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                         li { span class={ "ball c" ((p.number - 1) / 10) } { (p.number) } span { (p.why) br; b { (p.element.name()) } } }
                     } }
                     p { (z.name) "띠는 오행으로 " b { (z.element.name()) } "이고, " b { (z.element.mother().name()) } "의 도움을 받아요. 추첨일인 " (day_name(sat)) "은 " b { (day_el.name()) } "의 날이에요." }
-                    @if ctx.check { p { a.go href=(crate::check_page::link(&lotto::picks(sat, i).iter().map(|p| p.number).collect::<Vec<_>>())) { "이 번호, 지난 회차에서는 몇 등?" } } }
+                    @if ctx.check { p { a.go href=(crate::check_page::link(&lotto::picks(sat, i).iter().map(|p| p.number).collect::<Vec<_>>())) { "이 번호 역대 당첨 확인하기" } } }
                 }
             }
         }
