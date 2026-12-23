@@ -5,8 +5,8 @@ use crate::zodiac::ZODIAC;
 use maud::{html, Markup};
 
 pub const PATH: &str = "lotto-check.html";
-/// 공개할 날짜. `None`이면 `--all`로 만들 때만 나온다.
-pub const OPEN: Option<&str> = None;
+/// 이 날짜부터 공개한다. `None`이면 `--all`로 만들 때만 나온다.
+pub const OPEN: Option<&str> = Some("2026-12-23");
 
 fn dashed(n: &[u32]) -> String { n.iter().map(u32::to_string).collect::<Vec<_>>().join("-") }
 pub fn link(n: &[u32]) -> String { format!("{PATH}#n={}", dashed(n)) }
