@@ -8,6 +8,7 @@ use unselab::{calendar, lunar, saju, zodiac};
 
 mod draws;
 mod dream;
+mod lab;
 mod lotto;
 mod luck;
 mod more;
@@ -48,7 +49,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     copy_dir(Path::new("static"), out)?;
     let wasm = std::env::var("UNSELAB_WASM").unwrap_or_else(|_| "target/wasm32-unknown-unknown/release/unselab_wasm.wasm".into());
     fs::copy(&wasm, out.join("assets/saju.wasm")).map_err(|_| "사주 계산기 파일이 없어요. 먼저 실행해 주세요: cargo build --release -p unselab-wasm --target wasm32-unknown-unknown")?;
-    for dir in ["dream", "2027", "saju", "zodiac", "blog", "daily"] { fs::create_dir_all(out.join(dir))?; }
+    for dir in ["dream", "2027", "saju", "zodiac", "lab", "blog", "daily"] { fs::create_dir_all(out.join(dir))?; }
 
     let dreams = dream::load(Path::new("content/dreams"), (!all).then_some(ctx.today))?;
     let words = weekly::load(Path::new("content/weekly.toml"))?;
@@ -73,6 +74,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.extend(dreams.iter().map(|d| (format!("dream/{}.html", d.slug), pages::dream_page(&ctx, d, &dreams))));
 
     files.extend(fortunes.iter().enumerate().map(|(i, f)| (format!("2027/{}.html", zodiac::ZODIAC[i].slug), pages::year_page(&ctx, i, f))));
+
+    if all || lab::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str()) {
+        files.push((lab::PATH.to_string(), lab::page(&ctx, &lab::run(Path::new("data/history.csv"))?)));
+    }
 
     let mut map = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     for (path, body) in &files {
