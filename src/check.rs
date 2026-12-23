@@ -22,6 +22,9 @@ pub fn place(hits: usize, bonus: bool) -> Option<usize> {
 /// 1~87회는 한 게임에 2,000원, 88회부터 1,000원
 pub fn price(no: usize) -> i64 { if no <= 87 { 2000 } else { 1000 } }
 
+/// 매주 한 게임씩 살 때 등수마다 몇 해에 한 번꼴로 맞는지 (확률의 역수를 한 해 52.18주로 나눈 값)
+const OFTEN: [&str; 5] = ["약 15만 6천 년에 한 번꼴", "약 2만 6천 년에 한 번꼴", "약 680년에 한 번꼴", "약 14년에 한 번꼴", "약 10달에 한 번꼴"];
+
 pub fn valid(mut n: Six) -> Option<Six> {
     n.sort_unstable();
     (n[0] >= 1 && n[5] <= 45 && n.windows(2).all(|w| w[0] < w[1])).then_some(n)
@@ -95,13 +98,13 @@ pub fn view(data: &str, mine: Six) -> Markup {
             p { "1회부터 " (total) "회까지 매주 한 게임씩 이 번호를 샀다면 이런 결과가 나왔어요." }
             table.ranks {
                 thead { tr { th scope="col" { "등수" } th scope="col" { "내 번호" } th scope="col" { "아무 번호나 골랐을 때" } } }
-                tbody { @for p in 1..=5 { tr { th scope="row" { (p) "등" } td { b { (count(p)) "번" } } td { @if expect[p - 1] < 0.1 { "거의 0번" } @else { "평균 " (format!("{:.1}", expect[p - 1])) "번" } } } } }
+                tbody { @for p in 1..=5 { tr { th scope="row" { (p) "등" } td { b { (count(p)) "번" } } td { @if p >= 4 { "평균 " (format!("{:.1}", expect[p - 1])) "번" br; span.often { (OFTEN[p - 1]) } } @else { (OFTEN[p - 1]) } } } } }
             }
             dl.sum {
                 div { dt { "쓴 돈" } dd { (comma(spent)) "원" } }
                 div { dt { "받은 당첨금" } dd { (comma(won)) "원" } }
             }
-            p.small { "당첨금은 세금을 떼기 전 1인당 금액이에요." }
+            p.small { "‘몇 년에 한 번꼴’은 매주 한 게임씩 살 때의 평균이에요. 당첨금은 세금을 떼기 전 1인당 금액이에요." }
         }
         @if !top.is_empty() { section.past { h2 { "4등 이상 맞은 회차" } ol.hits { @for w in &top { (item(w)) } } } }
         @if !rest.is_empty() { section.past { details { summary { "5등 " (rest.len()) "번 모두 보기" } ol.hits { @for w in &rest { (item(w)) } } } } }
