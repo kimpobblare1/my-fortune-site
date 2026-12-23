@@ -3,7 +3,10 @@
 use std::cell::RefCell;
 use unselab::{calendar::Date, saju::HOURS, saju_view::{birthday, reading, Input}};
 
-thread_local!(static OUT: RefCell<String> = const { RefCell::new(String::new()) });
+thread_local! {
+    static OUT: RefCell<String> = const { RefCell::new(String::new()) };
+    static DATA: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
 
 /// kind: 0 = 사주 풀이, 1 = 띠 찾기. hour가 0~12가 아니면 시간을 모르는 것으로 본다.
 #[no_mangle]
@@ -17,6 +20,19 @@ pub extern "C" fn run(kind: i32, y: i32, m: i32, d: i32, lunar: i32, leap: i32, 
         today: Date { y: ty as i64, m: tm as i64, d: td as i64 },
     };
     let page = if kind == 0 { reading(&input) } else { birthday(&input) };
+    OUT.with(|o| *o.borrow_mut() = page.into_string());
+}
+
+/// 지난 당첨번호를 담을 자리. 브라우저가 여기에 파일 내용을 옮겨 적는다.
+#[no_mangle]
+pub extern "C" fn data_ptr(len: usize) -> *mut u8 {
+    DATA.with(|d| { *d.borrow_mut() = vec![0; len]; d.borrow_mut().as_mut_ptr() })
+}
+
+/// 고른 번호를 지난 회차와 맞춰 본다. `data_ptr`로 자료를 먼저 넣어야 한다.
+#[no_mangle]
+pub extern "C" fn check(a: u32, b: u32, c: u32, d: u32, e: u32, f: u32) {
+    let page = DATA.with(|t| unselab::check::view(&String::from_utf8_lossy(&t.borrow()), [a, b, c, d, e, f]));
     OUT.with(|o| *o.borrow_mut() = page.into_string());
 }
 

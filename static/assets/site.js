@@ -98,16 +98,19 @@
   const kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   all('.stale').forEach((e) => { e.hidden = kst <= e.dataset.until; });
 
+  // Rust(WebAssembly) 계산기는 필요할 때 한 번만 받는다
+  let engine;
+  const load = () => (engine ??= fetch(document.body.dataset.assets + 'saju.wasm')
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => WebAssembly.instantiate(b))
+    .then((m) => m.instance.exports)
+    .catch((e) => { engine = undefined; throw e; }));
+  const read = (x) => new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.result_ptr(), x.result_len()));
+
   // 사주와 띠 찾기: 입력을 Rust(WebAssembly)에 넘기고 돌아온 결과를 보여 준다
   const form = document.querySelector('.birth');
   if (form) {
     const box = document.getElementById('result');
-    let engine;
-    const load = () => (engine ??= fetch(document.body.dataset.assets + 'saju.wasm')
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .then((b) => WebAssembly.instantiate(b))
-      .then((m) => m.instance.exports)
-      .catch((e) => { engine = undefined; throw e; }));
     const say = (text) => {
       const p = document.createElement('p');
       p.className = 'error';
@@ -131,13 +134,66 @@
           const lunar = form.cal.value === 'lunar';
           const [ty, tm, td] = kst.split('-').map(Number);
           x.run(Number(form.dataset.kind), y, m, d, lunar, lunar && form.leap.checked, Number(form.hour?.value ?? -1), form.sex?.value === 'm', ty, tm, td);
-          box.innerHTML = new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.result_ptr(), x.result_len()));
+          box.innerHTML = read(x);
         } catch {
           say('계산기를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
         }
       }
       glide(box, () => box.focus({ preventScroll: true }));
     });
+  }
+
+  // 번호 조회: 공을 여섯 개 고르면 지난 회차와 맞춰 본다
+  const grid = document.querySelector('.pick45');
+  if (grid) {
+    const box = document.getElementById('result');
+    const go = document.getElementById('go');
+    const said = document.getElementById('count');
+    const cells = all('button', grid);
+    let mine = [];
+    let data;
+    const show = () => {
+      cells.forEach((c) => {
+        const on = mine.includes(Number(c.value));
+        c.setAttribute('aria-pressed', on);
+        c.disabled = !on && mine.length === 6;
+      });
+      said.textContent = mine.length === 6 ? '여섯 개를 모두 골랐어요.' : `${6 - mine.length}개를 더 골라 주세요.`;
+      go.disabled = mine.length !== 6;
+    };
+    const set = (n) => { mine = [...n]; box.replaceChildren(); show(); };
+    const past = () => (data ??= fetch(document.body.dataset.assets + 'draws.csv')
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .catch((e) => { data = undefined; throw e; }));
+    const run = async () => {
+      try {
+        const [x, d] = await Promise.all([load(), past()]);
+        const at = x.data_ptr(d.byteLength);
+        new Uint8Array(x.memory.buffer, at, d.byteLength).set(new Uint8Array(d));
+        x.check(...mine);
+        box.innerHTML = read(x);
+      } catch {
+        box.innerHTML = '<p class="error" role="alert">당첨번호를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.</p>';
+      }
+      glide(box, () => box.focus({ preventScroll: true }));
+    };
+    grid.addEventListener('click', (ev) => {
+      const c = ev.target.closest('button');
+      if (!c) return;
+      const n = Number(c.value);
+      set(mine.includes(n) ? mine.filter((x) => x !== n) : [...mine, n]);
+    });
+    go.addEventListener('click', run);
+    document.getElementById('clear').addEventListener('click', () => set([]));
+    document.getElementById('random').addEventListener('click', () => {
+      const bag = Array.from({ length: 45 }, (_, i) => i + 1);
+      set(Array.from({ length: 6 }, () => bag.splice(Math.floor(Math.random() * bag.length), 1)[0]));
+    });
+    const zodiac = document.getElementById('fill');
+    zodiac.addEventListener('change', () => { if (zodiac.value) set(zodiac.value.split('-').map(Number)); });
+    const asked = [...new Set((location.hash.match(/^#n=([\d-]+)$/)?.[1] ?? '').split('-').map(Number))].filter((n) => n >= 1 && n <= 45);
+    show();
+    if (asked.length === 6) { set(asked); run(); }
   }
 
   // 꿈 장면 찾기

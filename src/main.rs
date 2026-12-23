@@ -7,6 +7,7 @@
 use unselab::{calendar, lunar, saju, zodiac};
 
 mod draws;
+mod check_page;
 mod dream;
 mod lab;
 mod lotto;
@@ -32,7 +33,7 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: draws::load(Path::new("data/draws.csv"))?, lab: false };
+    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: draws::load(Path::new("data/draws.csv"))?, lab: false, check: false };
     let mut all = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -46,6 +47,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let out = Path::new("dist");
     ctx.lab = all || lab::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str());
+    ctx.check = all || check_page::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str());
     if out.exists() { fs::remove_dir_all(out)?; }
     copy_dir(Path::new("static"), out)?;
     let wasm = std::env::var("UNSELAB_WASM").unwrap_or_else(|_| "target/wasm32-unknown-unknown/release/unselab_wasm.wasm".into());
@@ -76,6 +78,14 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     files.extend(fortunes.iter().enumerate().map(|(i, f)| (format!("2027/{}.html", zodiac::ZODIAC[i].slug), pages::year_page(&ctx, i, f))));
 
+    if ctx.check {
+        files.push((check_page::PATH.to_string(), check_page::page(&ctx)));
+        // 지난 회차와 새로 받은 회차를 한 파일로 이어 브라우저가 읽게 한다
+        let past = fs::read_to_string("data/history.csv")?;
+        let new = fs::read_to_string("data/draws.csv")?;
+        let body: Vec<&str> = past.lines().skip(1).chain(new.lines().skip(1)).filter(|l| !l.trim().is_empty()).collect();
+        fs::write(out.join("assets/draws.csv"), body.join("\n") + "\n")?;
+    }
     if ctx.lab {
         files.push((lab::PATH.to_string(), lab::page(&ctx, &lab::run(Path::new("data/history.csv"))?)));
     }

@@ -21,6 +21,8 @@ pub struct Ctx {
     pub draws: Vec<Draw>,
     /// 로또 실험 글을 보여 줄지
     pub lab: bool,
+    /// 번호 조회 페이지를 보여 줄지
+    pub check: bool,
 }
 
 impl Ctx {
@@ -28,7 +30,7 @@ impl Ctx {
         let mon = self.today.monday();
         std::array::from_fn(|i| mon.plus(i as i64))
     }
-    fn saturday(&self) -> Date {
+    pub fn saturday(&self) -> Date {
         self.today.monday().plus(5)
     }
 }
@@ -376,6 +378,7 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                         li { span class={ "ball c" ((p.number - 1) / 10) } { (p.number) } span { (p.why) br; b { (p.element.name()) } } }
                     } }
                     p { (z.name) "띠는 오행으로 " b { (z.element.name()) } "이고, " b { (z.element.mother().name()) } "의 도움을 받아요. 추첨일인 " (day_name(sat)) "은 " b { (day_el.name()) } "의 날이에요." }
+                    @if ctx.check { p { a href=(crate::check_page::link(&lotto::picks(sat, i).iter().map(|p| p.number).collect::<Vec<_>>())) { "이 번호가 지난 회차에서 몇 등이었는지 보기" } } }
                 }
             }
         }
