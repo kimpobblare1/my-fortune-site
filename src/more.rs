@@ -54,9 +54,9 @@ fn birthday_form(kind: u8, button: &str) -> Markup {
                 label { input type="radio" name="cal" value="lunar"; span { "음력" } }
             }
             div.ymd {
-                label { "태어난 해" input #year name="y" inputmode="numeric" maxlength="4" placeholder="1967" autocomplete="off"; }
-                label { "월" input #month name="m" inputmode="numeric" maxlength="2" placeholder="1" autocomplete="off"; }
-                label { "일" input #day name="d" inputmode="numeric" maxlength="2" placeholder="2" autocomplete="off"; }
+                label { "태어난 해" input #year name="y" inputmode="numeric" maxlength="4" placeholder="예) 1967" autocomplete="off"; }
+                label { "월" input #month name="m" inputmode="numeric" maxlength="2" placeholder="예) 1" autocomplete="off"; }
+                label { "일" input #day name="d" inputmode="numeric" maxlength="2" placeholder="예) 2" autocomplete="off"; }
             }
             label.leap hidden { input #leap type="checkbox" name="leap"; " 윤달에 태어났어요" }
             @if kind == 0 {

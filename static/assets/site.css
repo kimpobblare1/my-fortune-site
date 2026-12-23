@@ -260,3 +260,11 @@ footer .links{font-weight:400;margin-top:10px}footer a{color:#fff}
 @media(max-width:480px){.gods{font-size:14px}.when{font-size:14px}.nums .count{padding-left:4px!important}.record .balls li{width:31px;height:31px;font-size:15px}.record>li{grid-template-columns:1fr}.record p{grid-column:1}}
 @media(max-width:400px){.nums:has(.count) .balls li{width:30px;height:30px;font-size:15px}.nums:has(.count) .balls{gap:2px}}
 @media(max-width:480px){.win{padding:18px 14px}.win .balls{gap:4px}.win .balls li{width:35px;height:35px;font-size:16px}.win .balls .plus{width:auto}}
+
+/* 빈칸은 옅은 파랑 바탕에 점선, 입력하면 흰 바탕에 실선 */
+input::placeholder{color:#4a6fc4;opacity:1;font-size:16px;font-weight:400}
+.birth input:not([type]):placeholder-shown,#q:placeholder-shown{background:#eaf0fc;border:2px dashed #4a6fc4}
+.birth input:not([type]):focus,#q:focus{background:#fff;border:2px solid var(--ink)}
+.birth input:not([type]):focus::placeholder,#q:focus::placeholder{color:transparent}
+.birth input:not([type]):not(:placeholder-shown){font-weight:700}
+@media(max-width:400px){.birth input:not([type]){padding:0 9px}.birth input::placeholder{font-size:15px}}
