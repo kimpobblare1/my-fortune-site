@@ -1,3 +1,6 @@
+[workspace]
+members = [".", "wasm", "fetch-draw"]
+
 [package]
 name = "unselab"
 version = "0.1.0"
@@ -5,5 +8,10 @@ edition = "2021"
 
 [dependencies]
 maud = "0.27"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
+
+# 브라우저로 보내는 파일은 작을수록 좋다
+[profile.release.package.unselab-wasm]
+opt-level = "s"

@@ -1,7 +1,9 @@
 //! 페이지 템플릿
 use crate::calendar::{Date, STEMS};
+use crate::draws::Draw;
 use crate::dream::{Dream, ACTS};
 use crate::lotto;
+use crate::lunar;
 use crate::luck::{self, Rank};
 use crate::newyear::{self, Fortune, YEAR};
 use crate::zodiac::{birth_years, relation, Relation, Tone, ZODIAC};
@@ -14,6 +16,8 @@ pub struct Ctx {
     pub today: Date,
     /// 미리보기용: 광고를 빼고 검색 색인을 막는다
     pub preview: bool,
+    /// 추첨이 끝난 회차
+    pub draws: Vec<Draw>,
 }
 
 impl Ctx {
@@ -26,12 +30,13 @@ impl Ctx {
     }
 }
 
-struct Head<'a> { path: &'a str, title: &'a str, description: &'a str, active: &'a str }
+pub struct Head<'a> { pub path: &'a str, pub title: &'a str, pub description: &'a str, pub active: &'a str }
 
-fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
-    let up = "../".repeat(h.path.matches('/').count());
+pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
+    // 404는 어느 깊이의 주소에서든 열리므로 맨 위부터 적는다
+    let up = if h.path == "404.html" { "/".to_string() } else { "../".repeat(h.path.matches('/').count()) };
     let canonical = format!("{BASE}{}", if h.path == "index.html" { "" } else { h.path });
-    let nav = [("index.html", "주간 운세"), ("lotto.html", "띠별 로또"), ("dream/index.html", "꿈해몽"), ("2027/index.html", "2027 신년운세")];
+    let nav = [("index.html", "주간 운세"), ("lotto.html", "띠별 로또"), ("dream/index.html", "꿈해몽"), ("2027/index.html", "2027 신년운세"), ("saju-fortune.html", "내 사주"), ("zodiac.html", "띠 찾기")];
     html! {
         (DOCTYPE)
         html lang="ko" {
@@ -43,6 +48,8 @@ fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
                 @if ctx.preview {
                     meta name="claude:search" content=(h.description);
                     meta name="robots" content="noindex";
+                } @else if h.path == "404.html" {
+                    meta name="robots" content="noindex";
                 } @else {
                     script async src=(ADSENSE) crossorigin="anonymous" {}
                 }
@@ -51,11 +58,15 @@ fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
                 meta property="og:title" content=(h.title);
                 meta property="og:description" content=(h.description);
                 meta property="og:url" content=(canonical);
+                meta property="og:site_name" content="운세연구소";
+                meta property="og:image" content={ (BASE) "assets/og.png" };
+                meta name="twitter:card" content="summary_large_image";
+                link rel="icon" type="image/svg+xml" href={ (up) "favicon.svg" };
                 link rel="preload" href={ (up) "assets/hahmlet-800.woff2" } as="font" type="font/woff2" crossorigin;
                 link rel="stylesheet" href={ (up) "assets/site.css" };
                 script { (PreEscaped("document.documentElement.classList.add('js')")) }
             }
-            body {
+            body data-assets={ (up) "assets/" } {
                 a.skip href="#main" { "본문으로 바로가기" }
                 header.top {
                     a.logo href={ (up) "index.html" } { "운세연구소" }
@@ -68,12 +79,18 @@ fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
                 main #main { (body) }
                 footer {
                     p { "운세연구소의 풀이는 전해 내려오는 간지와 해몽을 바탕으로 한 읽을거리예요. 건강, 돈, 법에 관한 결정은 전문가와 상의하세요." }
+                    p.links { a href={ (up) "about.html" } { "소개" } a href={ (up) "contact.html" } { "문의하기" } a href={ (up) "privacy.html" } { "개인정보처리방침" } }
                     p { "© 2026 운세연구소" }
                 }
                 script src={ (up) "assets/site.js" } defer {}
             }
         }
     }
+}
+
+/// 자동 갱신이 늦어 지난주 내용이 남아 있을 때만 화면에 나타난다
+fn stale(ctx: &Ctx) -> Markup {
+    html! { p.stale hidden data-until=(ctx.today.monday().plus(6).iso()) { "새로운 한 주를 준비하고 있어요. 아래는 지난주 내용이에요." } }
 }
 
 fn day_name(d: Date) -> String {
@@ -86,10 +103,20 @@ fn names(d: Date, tone: Tone) -> String {
     (0..12).filter(|&i| relation(i, b).tone() == tone).map(|i| ZODIAC[i].name).collect::<Vec<_>>().join(", ")
 }
 
+/// 2027년 대체공휴일 (우주항공청 월력요항)
+const SUBSTITUTE: [(i64, i64, i64); 7] = [(2027, 2, 9), (2027, 5, 3), (2027, 7, 19), (2027, 8, 16), (2027, 10, 4), (2027, 10, 11), (2027, 12, 27)];
+
+fn is_holiday(d: Date) -> bool {
+    // 설날과 추석은 앞뒤 하루씩, 부처님오신날은 음력 4월 8일
+    let lunar_is = |days: i64, m: i64, day: i64| lunar::from_solar(d.plus(days)).is_some_and(|l| (l.m, l.d, l.leap) == (m, day, false));
+    matches!((d.m, d.d), (1, 1) | (3, 1) | (5, 1) | (5, 5) | (6, 6) | (7, 17) | (8, 15) | (10, 3) | (10, 9) | (12, 25))
+        || SUBSTITUTE.contains(&(d.y, d.m, d.d))
+        || lunar_is(0, 4, 8)
+        || (-1..=1).any(|k| lunar_is(k, 1, 1) || lunar_is(k, 8, 15))
+}
+
 fn day_class(d: Date) -> &'static str {
-    // 양력 고정 공휴일. 설·추석 등 음력 공휴일은 추가 예정.
-    let holiday = matches!((d.m, d.d), (1, 1) | (3, 1) | (5, 1) | (5, 5) | (6, 6) | (7, 17) | (8, 15) | (10, 3) | (10, 9) | (12, 25));
-    if holiday || d.weekday() == 6 { "sun" } else if d.weekday() == 5 { "sat" } else { "" }
+    if is_holiday(d) || d.weekday() == 6 { "sun" } else if d.weekday() == 5 { "sat" } else { "" }
 }
 
 fn leaf_top(d: Date, note: Option<&str>) -> Markup {
@@ -128,9 +155,10 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
     let title = "이번 주 띠별 운세와 좋은 날 | 운세연구소";
     let desc = format!("{}월 {}일부터 {}월 {}일까지, 열두 띠에게 좋은 날과 조심할 날을 일진으로 풀었어요. 띠별 로또 번호와 꿈해몽도 볼 수 있어요.", mon.m, mon.d, sun.m, sun.d);
     layout(ctx, Head { path: "index.html", title, description: &desc, active: "index.html" }, html! {
+        (stale(ctx))
         section.hero {
             div.wall {
-                div.pad #pad data-week=(mon.iso()) {
+                div.pad #pad {
                     div.bind aria-hidden="true" {}
                     div.leaves {
                         @for d in week {
@@ -153,7 +181,7 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
                 h1 { span { "이번 주," } " " span { "내 띠에 좋은 날" } }
                 p { (mon.m) "월 " (mon.d) "일 월요일부터 " (sun.m) "월 " (sun.d) "일 일요일까지예요. 띠를 고르면 날마다 이유까지 풀어 드려요." }
                 (picker())
-                p.small { "음력설 전에 태어났다면 한 해 앞의 띠예요. 1967년 1월생은 양띠가 아니라 말띠예요." }
+                p.small { "1월이나 2월에 태어났거나 음력 생일만 안다면 " a href="zodiac.html" { "내 띠 찾기" } "에서 확인하세요." }
             }
         }
         section.sheet #reading {
@@ -225,8 +253,28 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
     })
 }
 
-fn balls(sat: Date, z: usize) -> Markup {
-    html! { ol.balls { @for p in lotto::picks(sat, z) { li class={ "c" ((p.number - 1) / 10) } { (p.number) } } } }
+fn balls(sat: Date, z: usize) -> Markup { marked_balls(sat, z, None) }
+
+/// 당첨번호가 나왔으면 맞은 번호에 테두리를 두른다
+fn marked_balls(sat: Date, z: usize, result: Option<&Draw>) -> Markup {
+    html! { ol.balls { @for p in lotto::picks(sat, z) {
+        @let hit = result.is_some_and(|d| d.numbers.contains(&p.number));
+        li class={ "c" ((p.number - 1) / 10) @if hit { " hit" } } { (p.number) @if hit { span.vh { " 맞음" } } }
+    } } }
+}
+
+fn result_balls(d: &Draw) -> Markup {
+    html! { ol.balls {
+        @for n in &d.numbers { li class={ "c" ((n - 1) / 10) } { (n) } }
+        li.plus aria-hidden="true" { "+" }
+        li class={ "c" ((d.bonus - 1) / 10) } { span.vh { "보너스 " } (d.bonus) }
+    } }
+}
+
+/// 그 회차에서 가장 많이 맞힌 띠와 개수
+fn best(d: &Draw) -> (usize, String) {
+    let top = (0..12).map(|z| d.hits(z)).max().unwrap_or(0);
+    (top, (0..12).filter(|&z| d.hits(z) == top).map(|z| ZODIAC[z].name).collect::<Vec<_>>().join(", "))
 }
 
 /// 순위 한 줄. 누르면 그 띠의 번호로 이동한다.
@@ -288,8 +336,10 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
     let draw = lotto::draw_no(sat);
     let title = format!("{draw}회 띠별 로또 번호 | 운세연구소");
     let desc = format!("{}월 {}일 추첨 로또 {draw}회, 쥐띠부터 돼지띠까지 띠별 번호 6개와 고른 이유를 정리했어요. 추첨 뒤에는 맞은 개수도 공개해요.", sat.m, sat.d);
+    let result = ctx.draws.iter().find(|d| d.no == draw);
     let day_el = crate::zodiac::Element::of_stem(sat.ganzhi().0);
     layout(ctx, Head { path: "lotto.html", title: &title, description: &desc, active: "lotto.html" }, html! {
+        (stale(ctx))
         section.hero.draw {
             div.wall { div.pad {
                 div.bind aria-hidden="true" {}
@@ -297,6 +347,10 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
             } }
             div.ask {
                 h1 { span { (draw) "회" } " " span { "띠별 로또 번호" } }
+                @if let Some(d) = result {
+                    @let (top, who) = best(d);
+                    div.win { h2 { (draw) "회 당첨번호" } (result_balls(d)) p { @if top == 0 { "이번 주는 맞은 띠가 없어요." } @else { "가장 많이 맞힌 띠는 " (who) "띠, " (top) "개예요." } } }
+                }
                 p { "띠를 고르면 번호 여섯 개와 그 번호를 고른 이유가 나와요." }
                 (picker())
             }
@@ -316,9 +370,9 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
         section.almanac {
             h2 { (draw) "회 열두 띠 번호 모아보기" }
             table.nums {
-                thead { tr { th scope="col" { "띠" } th scope="col" { "번호" } } }
+                thead { tr { th scope="col" { "띠" } th scope="col" { "번호" } @if result.is_some() { th scope="col" { "맞음" } } } }
                 tbody { @for (i, z) in ZODIAC.iter().enumerate() {
-                    tr data-row=(z.slug) { th scope="row" { (z.name) } td { (balls(sat, i)) } }
+                    tr data-row=(z.slug) { th scope="row" { (z.name) } td { (marked_balls(sat, i, result)) } @if let Some(d) = result { td.count { (d.hits(i)) "개" } } }
                 } }
             }
         }
@@ -341,7 +395,14 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
             div {
                 h2 { "적중 기록" }
                 p { "추첨이 끝나면 띠마다 몇 개가 맞았는지 이 자리에 적어요. 하나도 못 맞은 주도 지우지 않아요." }
-                p.empty { (sat.m) "월 " (sat.d) "일 " (draw) "회 추첨 뒤에 첫 기록이 올라와요." }
+                @if ctx.draws.is_empty() {
+                    p.empty { (sat.m) "월 " (sat.d) "일 " (draw) "회 추첨 뒤에 첫 기록이 올라와요." }
+                } @else {
+                    ol.record { @for d in ctx.draws.iter().rev().take(20) {
+                        @let (top, who) = best(d);
+                        li { b { (d.no) "회" } (result_balls(d)) p { @if top == 0 { "맞은 띠가 없었어요" } @else { (who) "띠 " (top) "개" } } }
+                    } }
+                }
                 p.small { "어떤 번호를 고르든 1등 확률은 8,145,060분의 1로 같아요. 만 19세 미만은 복권을 살 수 없어요. 복권이 부담이 된다면 도박문제 상담전화 1336에서 도움을 받을 수 있어요." }
             }
         }
@@ -352,7 +413,7 @@ macro_rules! zodiac_art {
     ($($s:literal),*) => { [$(include_str!(concat!("../content/zodiac/", $s, ".svg"))),*] };
 }
 /// 띠 순서대로 열두 그림
-const ZODIAC_ART: [&str; 12] = zodiac_art!("rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig");
+pub const ZODIAC_ART: [&str; 12] = zodiac_art!("rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig");
 
 /// 신년운세로 가는 열두 띠 그림 목록
 fn zodiac_tiles(up: &str, skip: Option<usize>) -> Markup {
@@ -478,7 +539,7 @@ pub fn year_page(ctx: &Ctx, i: usize, f: &Fortune) -> Markup {
         section.dreams {
             h2 { "다른 띠의 2027년" }
             (zodiac_tiles("", Some(i)))
-            p { a href={ "../index.html#" (z.slug) } { (z.name) "띠의 이번 주 운세 보기" } }
+            p.links { a href={ "../index.html#" (z.slug) } { "이번 주 " (z.name) "띠 운세" } a href={ "../zodiac/" (z.slug) ".html" } { (z.name) "띠 성격과 궁합" } }
         }
     })
 }

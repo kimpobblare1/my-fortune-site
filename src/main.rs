@@ -2,15 +2,19 @@
 //!   cargo run --release                      오늘 날짜로 dist/ 생성
 //!   cargo run --release -- --date 2026-12-23  날짜 지정
 //!   cargo run --release -- --preview          광고 없이, 검색 제외로 생성
-mod calendar;
+
+use unselab::{calendar, lunar, saju, zodiac};
+
+mod draws;
 mod dream;
 mod lotto;
 mod luck;
+mod more;
 mod newyear;
 mod pages;
-mod zodiac;
 
-use calendar::Date;
+
+use unselab::calendar::Date;
 use std::{error::Error, fs, path::Path};
 
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -24,7 +28,7 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false };
+    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: draws::load(Path::new("data/draws.csv"))? };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -37,16 +41,29 @@ fn main() -> Result<(), Box<dyn Error>> {
     let out = Path::new("dist");
     if out.exists() { fs::remove_dir_all(out)?; }
     copy_dir(Path::new("static"), out)?;
-    for dir in ["dream", "2027"] { fs::create_dir_all(out.join(dir))?; }
+    let wasm = std::env::var("UNSELAB_WASM").unwrap_or_else(|_| "target/wasm32-unknown-unknown/release/unselab_wasm.wasm".into());
+    fs::copy(&wasm, out.join("assets/saju.wasm")).map_err(|_| "사주 계산기 파일이 없어요. 먼저 실행해 주세요: cargo build --release -p unselab-wasm --target wasm32-unknown-unknown")?;
+    for dir in ["dream", "2027", "saju", "zodiac", "blog", "daily"] { fs::create_dir_all(out.join(dir))?; }
 
     let dreams = dream::load(Path::new("content/dreams"))?;
     let fortunes = newyear::load(Path::new("content/year2027"))?;
+    let people = more::load_personalities(Path::new("content/personality"))?;
+    let guides = more::load_guides(Path::new("content/guides"))?;
     let mut files = vec![
         ("index.html".to_string(), pages::home(&ctx, &dreams)),
         ("lotto.html".to_string(), pages::lotto_page(&ctx)),
         ("dream/index.html".to_string(), pages::dream_index(&ctx, &dreams)),
         ("2027/index.html".to_string(), pages::year_index(&ctx, &fortunes)),
     ];
+    files.extend([
+        ("saju-fortune.html".to_string(), more::saju(&ctx, &guides)),
+        ("zodiac.html".to_string(), more::finder(&ctx, &people)),
+        ("about.html".to_string(), more::about(&ctx)),
+        ("contact.html".to_string(), more::contact(&ctx)),
+        ("privacy.html".to_string(), more::privacy(&ctx)),
+    ]);
+    files.extend(people.iter().enumerate().map(|(i, p)| (format!("zodiac/{}.html", zodiac::ZODIAC[i].slug), more::personality(&ctx, i, p))));
+    files.extend(guides.iter().enumerate().map(|(i, g)| (format!("saju/{}.html", g.slug), more::guide(&ctx, &guides, i))));
     files.extend(dreams.iter().map(|d| (format!("dream/{}.html", d.slug), pages::dream_page(&ctx, d, &dreams))));
 
     files.extend(fortunes.iter().enumerate().map(|(i, f)| (format!("2027/{}.html", zodiac::ZODIAC[i].slug), pages::year_page(&ctx, i, f))));
@@ -56,6 +73,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         fs::write(out.join(path), body.clone().into_string())?;
         let url = if path == "index.html" { "" } else { path };
         map += &format!("  <url><loc>{}{url}</loc></url>\n", pages::BASE);
+    }
+    fs::write(out.join("404.html"), more::not_found(&ctx).into_string())?;
+    for (old, new) in more::moves() {
+        if files.iter().all(|(p, _)| *p != new) { return Err(format!("{old}: 옮겨 갈 {new}가 없어요").into()); }
+        fs::write(out.join(old), more::moved(&new).into_string())?;
     }
     fs::write(out.join("sitemap.xml"), map + "</urlset>\n")?;
     println!("{} 기준으로 {}쪽을 만들었어요", ctx.today.iso(), files.len());

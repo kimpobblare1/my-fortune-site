@@ -1,0 +1,81 @@
+name: 사이트 만들기
+
+on:
+  push:
+  schedule:
+    # 한국 시각 매일 0시 7분, 3시 37분, 6시 7분. 깃허브 예약은 몇 시간씩 밀리기도 해서 여러 번 돌린다.
+    - cron: "7 15 * * *"
+    - cron: "37 18 * * *"
+    - cron: "7 21 * * *"
+    # 토요일 추첨이 끝난 뒤 21시 17분, 22시 47분
+    - cron: "17 12 * * 6"
+    - cron: "47 13 * * 6"
+  workflow_dispatch:
+    inputs:
+      draw:
+        description: "당첨번호 직접 넣기 (회차 번호6개 보너스). 예: 1256 1 2 3 4 5 6 7. 비워 두면 자동으로 찾아요"
+        required: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-${{ hashFiles('Cargo.lock') }}
+
+      - name: 계산 검사
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo test --workspace
+
+      - name: 당첨번호 받기
+        if: github.ref == 'refs/heads/main'
+        env:
+          DRAW: ${{ inputs.draw }}
+        run: |
+          read -ra numbers <<< "$DRAW"
+          cargo run --release -p fetch-draw -- "${numbers[@]}"
+          if ! git diff --quiet data/draws.csv; then
+            git config user.name "fortune-bot"
+            git config user.email "actions@github.com"
+            git commit -m "당첨번호 추가" data/draws.csv
+            git pull --rebase
+            git push
+          fi
+
+      - name: 사이트 생성
+        run: |
+          cargo build --release -p unselab-wasm --target wasm32-unknown-unknown
+          cargo run --release
+
+      - name: 올릴 파일 묶기
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

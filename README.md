@@ -3,30 +3,42 @@
 `www.unselab.co.kr`을 새로 만드는 작업 공간이에요. Rust 프로그램이 `dist/` 폴더에 완성된 홈페이지를 만들어요.
 옛 사이트는 `backup-2026-12-23` 브랜치에 그대로 있어요.
 
-## 만들기
+## 저절로 돌아가는 것
 
-1. https://rustup.rs 에서 Rust를 설치해요.
-2. 이 폴더에서 `cargo run --release`를 실행해요.
-3. `dist/index.html`을 열어 확인해요.
+`main` 브랜치에 올라간 뒤부터 깃허브가 알아서 해요. (`.github/workflows/site.yml`)
 
-| 명령 | 하는 일 |
+| 언제 | 하는 일 |
 |---|---|
-| `cargo run --release` | 오늘(한국 날짜) 기준으로 생성 |
-| `cargo run --release -- --date 2026-12-28` | 날짜를 정해서 생성 |
-| `cargo run --release -- --preview` | 광고 없이, 검색 제외로 생성 |
-| `cargo test` | 일진, 띠 관계, 로또 계산 검사 |
+| 매일 새벽 | 오늘 날짜와 이번 주 기준으로 사이트를 다시 만들어 올려요 |
+| 토요일 추첨 뒤 | 당첨번호를 받아 띠별 적중 기록을 갱신해요 |
+| 파일을 고쳐 올릴 때 | 계산 검사를 통과하면 바로 반영해요 |
 
-## 폴더
+당첨번호를 자동으로 받지 못하면 깃허브의 **Actions → 사이트 만들기 → Run workflow**에서 `1256 1 2 3 4 5 6 7`처럼 회차, 번호 6개, 보너스를 띄어쓰기로 넣으면 돼요.
+
+## 내용 고치기
 
 | 위치 | 내용 |
 |---|---|
-| `content/dreams/` | 해몽 원고(`.toml`)와 동물 그림(`.svg`). 이름이 같은 두 파일이 해몽 한 편 |
-| `content/year2027/`, `content/zodiac/` | 2027 신년운세 원고, 열두 띠 그림 |
-| `src/calendar.rs` | 날짜와 일진 계산 |
-| `src/zodiac.rs` | 띠 사이 관계와 풀이 문장 |
-| `src/lotto.rs` | 띠별 로또 번호 |
-| `src/luck.rs` | 운 좋은 띠 순위 |
-| `src/pages.rs` | 화면 구성 |
-| `static/` | 디자인, 도메인 설정(CNAME), ads.txt |
+| `content/dreams/` | 해몽 원고(`.toml`)와 그림(`.svg`). 이름이 같은 두 파일이 한 편 |
+| `content/year2027/` | 2027 신년운세 |
+| `content/personality/` | 띠별 성격 |
+| `content/guides/` | 사주 익히기 글 |
+| `content/zodiac/` | 열두 띠 그림 |
+| `data/draws.csv` | 당첨번호. 여기 있는 회차만 적중 기록에 나와요 |
+| `src/more.rs` | 소개, 문의, 개인정보처리방침 |
+
+## 내 컴퓨터에서 만들어 보기
+
+1. https://rustup.rs 에서 Rust를 설치해요.
+2. 처음 한 번: `rustup target add wasm32-unknown-unknown`
+3. `cargo build --release -p unselab-wasm --target wasm32-unknown-unknown`
+4. `cargo run --release`
+5. `dist` 폴더에서 `python3 -m http.server`를 실행하고 http://localhost:8000 을 열어요.
+
+`cargo run --release -- --date 2026-12-28`처럼 날짜를 정하거나, `--preview`를 붙여 광고 없이 만들 수 있어요.
+
+## 계산 코드
+
+`src/calendar.rs` 일진, `src/lunar.rs` 한국 음력, `src/saju.rs` 사주, `src/zodiac.rs` 띠 관계, `src/lotto.rs` 로또 번호, `src/luck.rs` 운 순위, `wasm/` 브라우저 계산기, `fetch-draw/` 당첨번호 받기
 
 글꼴: Hahmlet (SIL Open Font License 1.1)

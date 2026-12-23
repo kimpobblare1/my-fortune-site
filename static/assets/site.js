@@ -95,6 +95,51 @@
     show();
   }
 
+  const kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  all('.stale').forEach((e) => { e.hidden = kst <= e.dataset.until; });
+
+  // 사주와 띠 찾기: 입력을 Rust(WebAssembly)에 넘기고 돌아온 결과를 보여 준다
+  const form = document.querySelector('.birth');
+  if (form) {
+    const box = document.getElementById('result');
+    let engine;
+    const load = () => (engine ??= fetch(document.body.dataset.assets + 'saju.wasm')
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then((b) => WebAssembly.instantiate(b))
+      .then((m) => m.instance.exports)
+      .catch((e) => { engine = undefined; throw e; }));
+    const say = (text) => {
+      const p = document.createElement('p');
+      p.className = 'error';
+      p.setAttribute('role', 'alert');
+      p.textContent = text;
+      box.replaceChildren(p);
+    };
+    const leap = form.querySelector('.leap');
+    form.addEventListener('change', () => { leap.hidden = form.cal.value !== 'lunar'; });
+    form.addEventListener('focusin', () => load().catch(() => {}), { once: true });
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const [y, m, d] = ['y', 'm', 'd'].map((k) => Number(form.elements[k].value.replace(/\D/g, '')));
+      if (!y || !m || !d) {
+        say('태어난 해, 월, 일을 모두 적어 주세요.');
+      } else if (y < 100) {
+        say('태어난 해는 1967처럼 네 자리로 적어 주세요.');
+      } else {
+        try {
+          const x = await load();
+          const lunar = form.cal.value === 'lunar';
+          const [ty, tm, td] = kst.split('-').map(Number);
+          x.run(Number(form.dataset.kind), y, m, d, lunar, lunar && form.leap.checked, Number(form.hour?.value ?? -1), form.sex?.value === 'm', ty, tm, td);
+          box.innerHTML = new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.result_ptr(), x.result_len()));
+        } catch {
+          say('계산기를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+        }
+      }
+      glide(box, () => box.focus({ preventScroll: true }));
+    });
+  }
+
   // 꿈 장면 찾기
   const q = document.getElementById('q');
   if (q) q.addEventListener('input', () => {

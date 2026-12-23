@@ -70,3 +70,16 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod frozen {
+    use super::*;
+    /// 이미 내보낸 번호가 바뀌면 적중 기록이 거짓이 된다. 고르는 방법을 바꾸려면 새 회차부터 적용할 것.
+    #[test]
+    fn published_numbers_never_change() {
+        let sat = Date { y: 2026, m: 12, d: 26 };
+        let n = |z| picks(sat, z).iter().map(|p| p.number).collect::<Vec<_>>();
+        assert_eq!(n(0), [1, 26, 29, 33, 34, 36]);
+        assert_eq!(n(6), [2, 8, 17, 23, 37, 43]);
+    }
+}
