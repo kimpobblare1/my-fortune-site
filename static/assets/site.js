@@ -145,7 +145,13 @@
   if (q) q.addEventListener('input', () => {
     const words = q.value.replace(/꿈|해몽/g, ' ').trim().split(/\s+/).filter(Boolean);
     // '여우가'처럼 조사가 붙은 말은 조사를 떼고 한 번 더 찾는다
-    const hit = (keys, w) => keys.includes(w) || keys.includes(w.replace(/(에게|한테|이|가|을|를|은|는|에)$/, '') || w);
+    // 한 글자는 '새'가 '새끼'에 걸리지 않도록 낱말이 통째로 맞을 때만 센다
+    const josa = '(에게|한테|이|가|을|를|은|는|에|에서|으로|로|의|나|이나|와|과|도)';
+    const one = (keys, w) => new RegExp(`(^|\\s)${w}${josa}?(\\s|$)`).test(keys);
+    const hit = (keys, w) => {
+      const stem = w.replace(new RegExp(`${josa}$`), '') || w;
+      return (w.length > 1 && keys.includes(w)) || (/^[가-힣]$/.test(stem) ? one(keys, stem) : keys.includes(stem));
+    };
     const items = all('#scenes li').map((li) => [li, words.filter((w) => hit(li.dataset.keys, w)).length]);
     const most = Math.max(0, ...items.map(([, n]) => n));
     // 모든 낱말이 맞는 장면이 없으면 가장 많이 맞는 장면을 보여 준다

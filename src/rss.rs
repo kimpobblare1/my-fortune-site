@@ -29,7 +29,7 @@ pub fn feed(ctx: &Ctx, dreams: &[Dream], fortunes: &[Fortune]) -> String {
     let monday = if mon.jdn() < opened.jdn() { opened } else { mon };
     let mut items = vec![
         Item { title: format!("{}월 {}일 주간 띠별 운세", mon.m, mon.d), path: String::new(), guid: format!("week-{}", mon.iso()), text: "열두 띠에게 좋은 날과 조심할 날을 일진으로 풀었어요.".into(), date: monday },
-        Item { title: format!("{draw}회 띠별 로또 번호"), path: "lotto.html".into(), guid: format!("lotto-{draw}"), text: "띠별 번호 여섯 개와 고른 이유, 이번 주 운이 좋은 띠를 정리했어요.".into(), date: monday },
+        Item { title: format!("{draw}회 운세로또: 띠별 로또운세 번호"), path: "lotto.html".into(), guid: format!("lotto-{draw}"), text: "띠별 번호 여섯 개와 고른 이유, 이번 주 운이 좋은 띠를 정리했어요.".into(), date: monday },
     ];
     items.extend(dreams.iter().map(|d| {
         let path = format!("dream/{}.html", d.slug);
@@ -50,7 +50,7 @@ pub fn feed(ctx: &Ctx, dreams: &[Dream], fortunes: &[Fortune]) -> String {
         esc(&i.title), i.path, i.guid, stamp(i.date), esc(&i.text)
     )).collect();
     format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n  <channel>\n    <title>운세연구소</title>\n    <link>{BASE}</link>\n    <description>띠별 운세, 로또 번호, 꿈해몽, 사주를 이유와 함께 풀어 드려요.</description>\n    <language>ko</language>\n    <lastBuildDate>{}</lastBuildDate>\n    <atom:link href=\"{BASE}rss.xml\" rel=\"self\" type=\"application/rss+xml\"/>\n{body}  </channel>\n</rss>\n",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n  <channel>\n    <title>운세연구소</title>\n    <link>{BASE}</link>\n    <description>운세로또와 띠별 주간 운세, 꿈해몽, 사주를 이유와 함께 풀어 드려요.</description>\n    <language>ko</language>\n    <lastBuildDate>{}</lastBuildDate>\n    <atom:link href=\"{BASE}rss.xml\" rel=\"self\" type=\"application/rss+xml\"/>\n{body}  </channel>\n</rss>\n",
         stamp(ctx.today)
     )
 }

@@ -64,6 +64,9 @@ pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
                 meta property="og:site_name" content="운세연구소";
                 meta property="og:image" content={ (BASE) "assets/og.png" };
                 meta name="twitter:card" content="summary_large_image";
+                @if h.path == "index.html" {
+                    script type="application/ld+json" { (PreEscaped(format!(r#"{{"@context":"https://schema.org","@type":"WebSite","name":"운세연구소","url":"{BASE}"}}"#))) }
+                }
                 link rel="alternate" type="application/rss+xml" title="운세연구소 새 글" href={ (up) "rss.xml" };
                 link rel="icon" type="image/svg+xml" href={ (up) "favicon.svg" };
                 link rel="preload" href={ (up) "assets/hahmlet-800.woff2" } as="font" type="font/woff2" crossorigin;
@@ -156,8 +159,8 @@ pub fn home(ctx: &Ctx, dreams: &[Dream], words: &Weekly) -> Markup {
     let sat = ctx.saturday();
     let draw = lotto::draw_no(sat);
     let best = luck::ranking(&week).iter().filter(|r| r.place == 1).map(|r| format!("{}띠", ZODIAC[r.zodiac].name)).collect::<Vec<_>>().join(", ");
-    let title = "이번 주 띠별 운세와 좋은 날 | 운세연구소";
-    let desc = format!("{}월 {}일부터 {}월 {}일까지, 열두 띠에게 좋은 날과 조심할 날을 일진으로 풀었어요. 띠별 로또 번호와 꿈해몽도 볼 수 있어요.", mon.m, mon.d, sun.m, sun.d);
+    let title = "운세로또, 띠별 주간 운세, 꿈해몽 | 운세연구소";
+    let desc = format!("{draw}회 띠별 로또운세 번호, {}월 {}일부터 {}월 {}일까지의 주간 운세, 장면으로 찾는 꿈해몽을 무료로 볼 수 있어요.", mon.m, mon.d, sun.m, sun.d);
     layout(ctx, Head { path: "index.html", title, description: &desc, active: "index.html" }, html! {
         (stale(ctx))
         section.hero {
@@ -245,9 +248,9 @@ pub fn home(ctx: &Ctx, dreams: &[Dream], words: &Weekly) -> Markup {
         }
         section.band {
             div {
-                h2 { "토요일 " (draw) "회, 띠별 로또 번호" }
+                h2 { "토요일 " (draw) "회 운세로또" }
                 p.pick-line { "이번 주 로또 운이 가장 좋은 띠는 " (best) "예요." }
-                p { "오행 숫자로 고른 번호와 고른 이유를 함께 보여 드려요. 추첨이 끝나면 몇 개 맞았는지도 그대로 적어요." }
+                p { "띠별 로또운세 번호와 고른 이유를 함께 보여 드려요. 추첨이 끝나면 몇 개 맞았는지도 그대로 적어요." }
                 a.btn href="lotto.html" { "내 띠 번호 보기" }
             }
             @for (i, z) in ZODIAC.iter().enumerate() {
@@ -255,7 +258,7 @@ pub fn home(ctx: &Ctx, dreams: &[Dream], words: &Weekly) -> Markup {
             }
         }
         section.dreams {
-            h2 { "어젯밤 꿈에 무엇이 나왔나요?" }
+            h2 { "꿈해몽, 어젯밤 꿈에 무엇이 나왔나요?" }
             (animals(dreams.iter().take(8), "dream/"))
             p { a href="dream/index.html" { "모든 꿈 장면 찾아보기" } }
         }
@@ -343,8 +346,8 @@ fn lucky(ctx: &Ctx) -> Markup {
 pub fn lotto_page(ctx: &Ctx) -> Markup {
     let sat = ctx.saturday();
     let draw = lotto::draw_no(sat);
-    let title = format!("{draw}회 띠별 로또 번호 | 운세연구소");
-    let desc = format!("{}월 {}일 추첨 로또 {draw}회, 쥐띠부터 돼지띠까지 띠별 번호 6개와 고른 이유를 정리했어요. 추첨 뒤에는 맞은 개수도 공개해요.", sat.m, sat.d);
+    let title = format!("{draw}회 운세로또: 띠별 로또운세 번호 | 운세연구소");
+    let desc = format!("{}월 {}일 추첨하는 로또 {draw}회 띠별 로또운세예요. 쥐띠부터 돼지띠까지 번호 6개와 고른 이유, 이번 주 운이 좋은 띠를 볼 수 있어요.", sat.m, sat.d);
     let result = ctx.draws.iter().find(|d| d.no == draw);
     let day_el = crate::zodiac::Element::of_stem(sat.ganzhi().0);
     layout(ctx, Head { path: "lotto.html", title: &title, description: &desc, active: "lotto.html" }, html! {
@@ -360,7 +363,7 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                     @let (top, who) = best(d);
                     div.win { h2 { (draw) "회 당첨번호" } (result_balls(d)) p { @if top == 0 { "이번 주는 맞은 띠가 없어요." } @else { "가장 많이 맞힌 띠는 " (who) "띠, " (top) "개예요." } } }
                 }
-                p { "띠를 고르면 번호 여섯 개와 그 번호를 고른 이유가 나와요." }
+                p { "띠를 고르면 이번 주 로또운세 번호 여섯 개와 고른 이유가 나와요." }
                 (picker())
             }
         }
@@ -564,14 +567,14 @@ fn animals<'a>(dreams: impl Iterator<Item = &'a Dream>, up: &str) -> Markup {
 }
 
 pub fn dream_index(ctx: &Ctx, dreams: &[Dream]) -> Markup {
-    let title = "꿈해몽: 무엇이 나왔고 무슨 일이 있었나요? | 운세연구소";
-    let names = dreams.iter().map(|d| d.name.as_str()).collect::<Vec<_>>().join(", ");
-    let desc = format!("{names} 꿈을 장면마다 나눠 풀었어요. 따라오는, 빠지는, 받는, 집에 들어오는 꿈까지 짧게 적어 찾아보세요.");
+    let title = "무료 꿈해몽: 어젯밤 꿈을 장면으로 찾는 해몽 | 운세연구소";
+    let names = dreams.iter().map(|d| d.name.as_str()).filter(|n| *n != "죽는").take(9).collect::<Vec<_>>().join(", ");
+    let desc = format!("{names} 꿈 해몽을 장면마다 나눠 풀었어요. 꿈을 짧게 적으면 맞는 풀이를 찾아 드려요.");
     layout(ctx, Head { path: "dream/index.html", title, description: &desc, active: "dream/index.html" }, html! {
         section.dream-hero.finder {
             div {
                 h1 { span { "어젯밤 꿈에" } " " span { "무엇이 나왔나요?" } }
-                label for="q" { "꿈을 짧게 적어 보세요" }
+                label for="q" { "꿈해몽 찾기: 꿈을 짧게 적어 보세요" }
                 input #q type="search" placeholder="예) 여우가 따라오는 꿈" autocomplete="off";
             }
             div #zoo {
