@@ -34,15 +34,8 @@ fn get(url: &str) -> Option<Value> {
     serde_json::from_slice(&r.stdout).ok()
 }
 
-/// 동행복권 당첨결과
-fn official(no: i64) -> Option<Balls> {
-    let v = get(&format!("https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchLtEpsd={no}"))?;
-    let row = v["data"]["list"].as_array()?.iter().find(|r| num(&r["ltEpsd"]) == Some(no as u32))?;
-    let keys = ["tm1WnNo", "tm2WnNo", "tm3WnNo", "tm4WnNo", "tm5WnNo", "tm6WnNo", "bnsWnNo"];
-    valid(&keys.iter().map(|k| num(&row[*k])).collect::<Option<Vec<_>>>()?)
-}
-
-/// 동행복권 결과를 옮겨 두는 공개 저장소
+/// 동행복권 결과를 옮겨 두는 공개 저장소.
+/// 동행복권 사이트는 약관 제12조에서 규칙적인 호출을 막고 있어 직접 부르지 않는다.
 fn mirror(no: i64) -> Option<Balls> {
     let v = get(&format!("https://raw.githubusercontent.com/smok95/lotto/main/results/{no}.json"))?;
     if num(&v["draw_no"])? as i64 != no || !v["date"].as_str()?.starts_with(&draw_date(no).iso()) { return None; }
@@ -68,10 +61,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         found.push((no, valid(rest).ok_or("번호 6개와 보너스 1개를 1~45에서 겹치지 않게 적어 주세요")?));
     } else {
         for no in (START..=last_done()).filter(|n| !have.contains(n)) {
-            match (official(no), mirror(no)) {
-                (Some(a), Some(b)) if a != b => return Err(format!("{no}회 번호가 두 곳에서 서로 달라요: {a:?}, {b:?}").into()),
-                (Some(a), _) | (None, Some(a)) => found.push((no, a)),
-                (None, None) => println!("{no}회 번호를 아직 받지 못했어요"),
+            match mirror(no) {
+                Some(b) => found.push((no, b)),
+                None => println!("{no}회 번호를 아직 받지 못했어요"),
             }
         }
     }
