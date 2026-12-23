@@ -6,6 +6,7 @@ mod calendar;
 mod dream;
 mod lotto;
 mod luck;
+mod newyear;
 mod pages;
 mod zodiac;
 
@@ -36,15 +37,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     let out = Path::new("dist");
     if out.exists() { fs::remove_dir_all(out)?; }
     copy_dir(Path::new("static"), out)?;
-    fs::create_dir_all(out.join("dream"))?;
+    for dir in ["dream", "2027"] { fs::create_dir_all(out.join(dir))?; }
 
     let dreams = dream::load(Path::new("content/dreams"))?;
+    let fortunes = newyear::load(Path::new("content/year2027"))?;
     let mut files = vec![
         ("index.html".to_string(), pages::home(&ctx, &dreams)),
         ("lotto.html".to_string(), pages::lotto_page(&ctx)),
         ("dream/index.html".to_string(), pages::dream_index(&ctx, &dreams)),
+        ("2027/index.html".to_string(), pages::year_index(&ctx, &fortunes)),
     ];
     files.extend(dreams.iter().map(|d| (format!("dream/{}.html", d.slug), pages::dream_page(&ctx, d, &dreams))));
+
+    files.extend(fortunes.iter().enumerate().map(|(i, f)| (format!("2027/{}.html", zodiac::ZODIAC[i].slug), pages::year_page(&ctx, i, f))));
 
     let mut map = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     for (path, body) in &files {

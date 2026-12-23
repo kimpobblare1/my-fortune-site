@@ -72,7 +72,7 @@ impl Relation {
     pub fn label(self) -> &'static str {
         match self {
             Pair => "육합", Trio => "삼합", Clash => "충", Harm => "해", Friction => "형",
-            Same => "같은 띠 날", Relation::Plain => "보통",
+            Same => "같은 띠", Relation::Plain => "보통",
         }
     }
     pub fn meaning(self) -> &'static str {

@@ -3,7 +3,8 @@ use crate::calendar::{Date, STEMS};
 use crate::dream::{Dream, ACTS};
 use crate::lotto;
 use crate::luck::{self, Rank};
-use crate::zodiac::{birth_years, relation, Tone, ZODIAC};
+use crate::newyear::{self, Fortune, YEAR};
+use crate::zodiac::{birth_years, relation, Relation, Tone, ZODIAC};
 use maud::{html, Markup, PreEscaped, DOCTYPE};
 
 pub const BASE: &str = "https://www.unselab.co.kr/";
@@ -30,7 +31,7 @@ struct Head<'a> { path: &'a str, title: &'a str, description: &'a str, active: &
 fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
     let up = "../".repeat(h.path.matches('/').count());
     let canonical = format!("{BASE}{}", if h.path == "index.html" { "" } else { h.path });
-    let nav = [("index.html", "이번 주 띠별 운세"), ("lotto.html", "띠별 로또"), ("dream/index.html", "꿈해몽")];
+    let nav = [("index.html", "주간 운세"), ("lotto.html", "띠별 로또"), ("dream/index.html", "꿈해몽"), ("2027/index.html", "2027 신년운세")];
     html! {
         (DOCTYPE)
         html lang="ko" {
@@ -87,7 +88,7 @@ fn names(d: Date, tone: Tone) -> String {
 
 fn day_class(d: Date) -> &'static str {
     // 양력 고정 공휴일. 설·추석 등 음력 공휴일은 추가 예정.
-    let holiday = matches!((d.m, d.d), (1, 1) | (3, 1) | (5, 5) | (6, 6) | (8, 15) | (10, 3) | (10, 9) | (12, 25));
+    let holiday = matches!((d.m, d.d), (1, 1) | (3, 1) | (5, 1) | (5, 5) | (6, 6) | (7, 17) | (8, 15) | (10, 3) | (10, 9) | (12, 25));
     if holiday || d.weekday() == 6 { "sun" } else if d.weekday() == 5 { "sat" } else { "" }
 }
 
@@ -157,7 +158,7 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
         }
         section.sheet #reading {
             @for (i, z) in ZODIAC.iter().enumerate() {
-                article.read data-z=(z.slug) {
+                article.read #(z.slug) data-z=(z.slug) {
                     (read_head(html! { (z.name) "띠의 이번 주" }))
                     ul {
                         @for d in week {
@@ -200,6 +201,10 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
                 summary { "좋은 날은 어떻게 정하나요?" }
                 p { "날마다 붙는 이름인 일진에는 띠가 하나씩 들어 있어요. 그날의 띠와 내 띠가 전통 명리에서 말하는 육합, 삼합이면 좋은 날로, 충, 해, 형이면 조심할 날로 표시해요. 점수를 지어내거나 무작위로 고르지 않아서 누가 계산해도 같은 결과가 나와요." }
             }
+        }
+        section.next-year {
+            div { h2 { "2027년, 내 띠는 어떤 해일까요?" } p { "정미년 붉은 양의 해, 열두 띠 신년운세를 태어난 해별로 풀었어요." } }
+            (zodiac_tiles("2027/", None))
         }
         section.band {
             div {
@@ -339,6 +344,141 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                 p.empty { (sat.m) "월 " (sat.d) "일 " (draw) "회 추첨 뒤에 첫 기록이 올라와요." }
                 p.small { "어떤 번호를 고르든 1등 확률은 8,145,060분의 1로 같아요. 만 19세 미만은 복권을 살 수 없어요. 복권이 부담이 된다면 도박문제 상담전화 1336에서 도움을 받을 수 있어요." }
             }
+        }
+    })
+}
+
+macro_rules! zodiac_art {
+    ($($s:literal),*) => { [$(include_str!(concat!("../content/zodiac/", $s, ".svg"))),*] };
+}
+/// 띠 순서대로 열두 그림
+const ZODIAC_ART: [&str; 12] = zodiac_art!("rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig");
+
+/// 신년운세로 가는 열두 띠 그림 목록
+fn zodiac_tiles(up: &str, skip: Option<usize>) -> Markup {
+    html! {
+        ul.animals.twelve { @for (i, z) in ZODIAC.iter().enumerate().filter(|(i, _)| Some(*i) != skip) {
+            li { a href={ (up) (z.slug) ".html" } { (PreEscaped(ZODIAC_ART[i])) b { (z.name) "띠" } } }
+        } }
+    }
+}
+
+fn year_relation(z: usize) -> &'static str {
+    match newyear::with_year(z) {
+        Relation::Pair => "육합, 가장 가까운 짝",
+        Relation::Trio => "삼합, 힘을 모으는 사이",
+        Relation::Clash => "충, 마주 보고 움직이는 사이",
+        Relation::Harm => "해, 말이 어긋나기 쉬운 사이",
+        Relation::Friction => "형, 서로 예민해지는 사이",
+        Relation::Same => "본띠 해, 내 해를 맞은 자리",
+        Relation::Plain => "보통, 걸림 없이 지나는 사이",
+    }
+}
+
+pub fn year_index(ctx: &Ctx, all: &[Fortune]) -> Markup {
+    let title = "2027년 띠별 신년운세: 정미년 열두 띠 풀이 | 운세연구소";
+    let desc = "2027년 정미년 붉은 양의 해, 쥐띠부터 돼지띠까지 신년운세를 정리했어요. 삼재 띠, 띠가 바뀌는 날, 태어난 해별 풀이까지 볼 수 있어요.";
+    let group = |t: Tone| (0..12).filter(|&i| newyear::with_year(i).tone() == t).collect::<Vec<_>>();
+    layout(ctx, Head { path: "2027/index.html", title, description: desc, active: "2027/index.html" }, html! {
+        section.hero.newyear {
+            div.wall { div.pad {
+                div.rider { (PreEscaped(ZODIAC_ART[7])) }
+                div.bind aria-hidden="true" {}
+                div.leaves { article.leaf.on {
+                    p.num { (YEAR) }
+                    p.gz { (newyear::year_name(YEAR)) "년, 붉은 양의 해" }
+                    p.note { "설날은 2월 7일 일요일이에요" }
+                } }
+            } }
+            div.ask {
+                h1 { span { (YEAR) "년" } " " span { "띠별 신년운세" } }
+                p { "내 띠를 누르면 올해의 흐름, 태어난 해별 풀이, 달마다 좋은 때를 볼 수 있어요." }
+                (zodiac_tiles("", None))
+            }
+        }
+        section.verdicts {
+            h2 { "열두 띠의 2027년 한 줄 풀이" }
+            @for (tone, name, about) in [
+                (Tone::Good, "힘을 받는 띠", "양과 육합, 삼합을 이루는 띠예요."),
+                (Tone::Plain, "고르게 흘러가는 띠", "특별히 돕거나 막는 관계가 없는 띠와, 내 해를 맞은 양띠예요."),
+                (Tone::Care, "천천히 살필 띠", "양과 충, 해, 형을 이루는 띠예요. 나쁜 해가 아니라 확인이 필요한 해로 봐요."),
+            ] {
+                div.verdict {
+                    div { h3 { (name) } p { (about) } }
+                    ul { @for i in group(tone) {
+                        li { a href={ (ZODIAC[i].slug) ".html" } { (PreEscaped(ZODIAC_ART[i])) span { b { (ZODIAC[i].name) "띠" } (all[i].hook) } } }
+                    } }
+                }
+            }
+        }
+        section.facts {
+            div {
+                h2 { "정미년은 어떤 해인가요?" }
+                p { "정(丁)은 촛불처럼 은은한 불, 미(未)는 여름 끝의 마른 흙이에요. 크게 타오르기보다 오래 데우는 해라서, 새로 벌이는 일보다 익혀서 거두는 일에 어울린다고 풀어요. 불의 색이 붉은색이라 붉은 양의 해라고 불러요." }
+            }
+            div {
+                h2 { "2027년 삼재 띠" }
+                p { "돼지띠, 토끼띠, 양띠예요. 2025년에 들어온 삼재의 셋째 해라서 날삼재라고 해요. 묵은 것을 정리하고 내보내는 해로 봐요. 삼재를 풀어 준다며 돈을 요구하는 말은 거절하세요." }
+            }
+            div {
+                h2 { "언제부터 양띠인가요?" }
+                p { "생활에서는 설날인 2월 7일부터, 사주에서는 입춘인 2월 4일부터 양띠로 봐요. 2027년 1월에 태어난 아기는 두 기준 모두 말띠예요." }
+            }
+        }
+    })
+}
+
+pub fn year_page(ctx: &Ctx, i: usize, f: &Fortune) -> Markup {
+    let z = &ZODIAC[i];
+    let path = format!("2027/{}.html", z.slug);
+    let title = format!("2027년 {}띠 운세: {} | 운세연구소", z.name, f.hook);
+    layout(ctx, Head { path: &path, title: &title, description: &f.description, active: "2027/index.html" }, html! {
+        section.dream-hero.year-hero {
+            div.portrait { (PreEscaped(ZODIAC_ART[i])) }
+            div {
+                h1 { span { (YEAR) "년" } " " span { (z.name) "띠 운세" } }
+                p.hook { (f.hook) }
+                p { (f.lead) }
+                dl {
+                    div { dt { "올해와의 관계" } dd { (year_relation(i)) } }
+                    div { dt { "삼재" } dd { @if newyear::last_samjae(i) { "날삼재, 끝나는 해" } @else { "해당 없음" } } }
+                }
+                nav.years aria-label="태어난 해로 이동" { @for b in &f.years { a href={ "#y" (b.y) } { (b.y) "년생" } } }
+            }
+        }
+        section.parts {
+            @for p in &f.parts { article { h2 { (p.h) } p { (p.p) } } }
+        }
+        section.born {
+            h2 { "태어난 해로 보는 " (z.name) "띠" }
+            ul { @for b in &f.years {
+                @let k = newyear::key(b.y);
+                li #{ "y" (b.y) } {
+                    div { h3 { (b.y) "년생" } p { (newyear::year_name(b.y)) "생, 만 " (YEAR - b.y) "세" } }
+                    div { p.key { (k.1) " (" (k.0) ")" } p { (b.t) } }
+                }
+            } }
+            p.small { "올해의 천간 ‘정’과 태어난 해의 천간이 맺는 관계(십성)로 나눈 풀이예요. 설날 전에 태어났다면 한 해 앞의 띠로 보세요." }
+        }
+        section.months {
+            h2 { (z.name) "띠의 열두 달" }
+            p { span.mark.good { "좋음" } " 밀어붙이기 좋은 달, " span.mark.care { "주의" } " 한 번 더 확인할 달이에요." }
+            ol { @for m in 1..=12 {
+                @let r = relation(i, newyear::month_branch(m));
+                li class=(match r.tone() { Tone::Good => "good", Tone::Care => "care", Tone::Plain => "" }) {
+                    b { (m) "월" } span { (r.label()) }
+                }
+            } }
+            p.small { "달의 띠와 내 띠의 관계로 정했어요. 달은 매달 4일에서 8일 사이에 드는 절기에 바뀌어요." }
+        }
+        section.todo {
+            h2 { (YEAR) "년에 해 볼 세 가지" }
+            ul { @for t in &f.tips { li { (t) } } }
+        }
+        section.dreams {
+            h2 { "다른 띠의 2027년" }
+            (zodiac_tiles("", Some(i)))
+            p { a href={ "../index.html#" (z.slug) } { (z.name) "띠의 이번 주 운세 보기" } }
         }
     })
 }

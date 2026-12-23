@@ -35,7 +35,14 @@
   };
   if (slugs.length) {
     const saved = store.get();
-    choose(slugs.includes(saved) ? saved : slugs[0]);
+    const asked = location.hash.slice(1); // 신년운세에서 index.html#rat 처럼 넘어온 경우
+    if (slugs.includes(asked)) {
+      choose(asked);
+      store.set(asked);
+      document.getElementById(asked)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    } else {
+      choose(slugs.includes(saved) ? saved : slugs[0]);
+    }
     all('[data-pick]').forEach((b) => b.addEventListener('click', () => {
       choose(b.dataset.pick);
       store.set(b.dataset.pick);
