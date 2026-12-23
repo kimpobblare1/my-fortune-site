@@ -6,12 +6,32 @@
     set(v) { try { localStorage.setItem('zodiac', v); } catch { /* 저장이 막힌 브라우저 */ } },
   };
 
+  // 눈에 보이게 천천히 내려간다. 브라우저의 부드러운 스크롤에 기대지 않고 직접 움직인다.
+  let trip = 0;
+  const glide = (el, done) => {
+    const id = ++trip;
+    const from = scrollY;
+    const goal = () => Math.min(el.getBoundingClientRect().top + scrollY - 16, document.documentElement.scrollHeight - innerHeight);
+    const jump = (y) => scrollTo({ top: y, behavior: 'instant' });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { jump(goal()); done(); return; }
+    let start;
+    const step = (now) => {
+      if (id !== trip) return;
+      start ??= now;
+      const t = Math.min(1, (now - start) / 700);
+      jump(from + (goal() - from) * (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2));
+      if (t < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  };
+  for (const stop of ['touchstart', 'wheel']) addEventListener(stop, () => { trip += 1; }, { passive: true });
+
   // 띠 고르기: 고른 띠의 풀이와 번호만 보여 준다
   const slugs = all('[data-z]').map((e) => e.dataset.z);
   const choose = (slug) => {
     all('[data-z]').forEach((e) => e.classList.toggle('on', e.dataset.z === slug));
     all('[data-row]').forEach((e) => e.classList.toggle('on', e.dataset.row === slug));
-    all('[data-pick]').forEach((e) => e.setAttribute('aria-pressed', e.dataset.pick === slug));
+    all('.picker [data-pick]').forEach((e) => e.setAttribute('aria-pressed', e.dataset.pick === slug));
   };
   if (slugs.length) {
     const saved = store.get();
@@ -22,17 +42,25 @@
       // 바뀐 풀이로 화면을 옮기고, 제목을 잠깐 칠해 바뀐 곳을 알린다
       const panel = document.querySelector('.read.on');
       const title = panel.querySelector('h2');
-      panel.scrollIntoView({ block: 'start' });
-      title.focus({ preventScroll: true });
       panel.classList.remove('fresh');
-      void panel.offsetWidth;
-      panel.classList.add('fresh');
+      glide(panel, () => {
+        title.focus({ preventScroll: true });
+        panel.classList.add('fresh');
+      });
     }));
     all('[data-back]').forEach((b) => b.addEventListener('click', () => {
-      document.querySelector('.ask').scrollIntoView({ block: 'start' });
-      document.querySelector('[data-pick][aria-pressed=true]').focus({ preventScroll: true });
+      glide(document.querySelector('.ask'), () => {
+        document.querySelector('.picker [aria-pressed=true]').focus({ preventScroll: true });
+      });
     }));
   }
+
+  // 운 좋은 띠: 기간 고르기
+  const tabs = all('[data-tab]');
+  tabs.forEach((b) => b.addEventListener('click', () => {
+    tabs.forEach((x) => x.setAttribute('aria-pressed', x === b));
+    all('[data-tab-panel]').forEach((p) => { p.hidden = p.dataset.tabPanel !== b.dataset.tab; });
+  }));
 
   // 일력 넘기기
   const pad = document.getElementById('pad');

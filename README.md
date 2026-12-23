@@ -24,6 +24,7 @@
 | `src/calendar.rs` | 날짜와 일진 계산 |
 | `src/zodiac.rs` | 띠 사이 관계와 풀이 문장 |
 | `src/lotto.rs` | 띠별 로또 번호 |
+| `src/luck.rs` | 운 좋은 띠 순위 |
 | `src/pages.rs` | 화면 구성 |
 | `static/` | 디자인, 도메인 설정(CNAME), ads.txt |
 

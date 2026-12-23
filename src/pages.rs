@@ -2,6 +2,7 @@
 use crate::calendar::{Date, STEMS};
 use crate::dream::{Dream, ACTS};
 use crate::lotto;
+use crate::luck::{self, Rank};
 use crate::zodiac::{birth_years, relation, Tone, ZODIAC};
 use maud::{html, Markup, PreEscaped, DOCTYPE};
 
@@ -122,6 +123,7 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
     let (mon, sun) = (week[0], week[6]);
     let sat = ctx.saturday();
     let draw = lotto::draw_no(sat);
+    let best = luck::ranking(&week).iter().filter(|r| r.place == 1).map(|r| format!("{}띠", ZODIAC[r.zodiac].name)).collect::<Vec<_>>().join(", ");
     let title = "이번 주 띠별 운세와 좋은 날 | 운세연구소";
     let desc = format!("{}월 {}일부터 {}월 {}일까지, 열두 띠에게 좋은 날과 조심할 날을 일진으로 풀었어요. 띠별 로또 번호와 꿈해몽도 볼 수 있어요.", mon.m, mon.d, sun.m, sun.d);
     layout(ctx, Head { path: "index.html", title, description: &desc, active: "index.html" }, html! {
@@ -202,6 +204,7 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
         section.band {
             div {
                 h2 { "토요일 " (draw) "회, 띠별 로또 번호" }
+                p.pick-line { "이번 주 로또 운이 가장 좋은 띠는 " (best) "예요." }
                 p { "오행 숫자로 고른 번호와 고른 이유를 함께 보여 드려요. 추첨이 끝나면 몇 개 맞았는지도 그대로 적어요." }
                 a.btn href="lotto.html" { "내 띠 번호 보기" }
             }
@@ -219,6 +222,60 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
 
 fn balls(sat: Date, z: usize) -> Markup {
     html! { ol.balls { @for p in lotto::picks(sat, z) { li class={ "c" ((p.number - 1) / 10) } { (p.number) } } } }
+}
+
+/// 순위 한 줄. 누르면 그 띠의 번호로 이동한다.
+fn rank_row(r: &Rank, days: &[Date], sat: Date) -> Markup {
+    let z = &ZODIAC[r.zodiac];
+    html! {
+        li class=[(r.place == 1).then_some("first")] {
+            p.place { (r.place) "위" }
+            div {
+                h3 { (z.name) "띠" }
+                p { (luck::reason(r.zodiac, days)) }
+            }
+            (balls(sat, r.zodiac))
+            button type="button" data-pick=(z.slug) aria-label={ (z.name) "띠 번호 고른 이유" } { "번호 고른 이유" }
+        }
+    }
+}
+
+fn lucky(ctx: &Ctx) -> Markup {
+    let week = ctx.week();
+    let sat = ctx.saturday();
+    let all = luck::ranking(&week);
+    html! {
+        section.lucky {
+            h2 { "로또 운이 가장 좋은 띠" }
+            div.tabs role="group" aria-label="기간 고르기" {
+                button type="button" data-tab="week" aria-pressed="true" { "이번 주" span { "전체" } }
+                @for d in week {
+                    button type="button" data-tab=(d.iso()) aria-pressed="false" class=(day_class(d)) {
+                        (d.d) "일" span { @if d == sat { "추첨일" } @else { (d.weekday_name()) } }
+                    }
+                }
+            }
+            div.tab data-tab-panel="week" {
+                h3.vh { "이번 주 순위" }
+                ol { @for r in all.iter().filter(|r| r.place <= 3) { (rank_row(r, &week, sat)) } }
+            }
+            @for d in week {
+                div.tab data-tab-panel=(d.iso()) hidden {
+                    h3.day { (d.m) "월 " (d.d) "일 " (d.weekday_name()) "요일, " (ZODIAC[d.ganzhi().1].name) "의 날" }
+                    ol { @for r in luck::ranking(&[d]).iter().filter(|r| r.score > 0) { (rank_row(r, &[d], sat)) } }
+                }
+            }
+            details {
+                summary { "순위는 이렇게 정해요" }
+                p { "그날의 띠와 내 띠가 육합이면 3점, 삼합이면 2점을 더하고, 충이면 3점, 해나 형이면 1점을 빼요. 이번 주 순위는 월요일부터 일요일까지 더한 점수예요." }
+                table {
+                    thead { tr { th scope="col" { "순위" } th scope="col" { "띠" } th scope="col" { "이번 주 점수" } } }
+                    tbody { @for r in &all { tr { td { (r.place) "위" } th scope="row" { (ZODIAC[r.zodiac].name) } td { (r.score) "점" } } } }
+                }
+            }
+            p.small { "재미로 보는 순위예요. 실제 당첨 확률은 모든 띠가 똑같아요." }
+        }
+    }
 }
 
 pub fn lotto_page(ctx: &Ctx) -> Markup {
@@ -239,6 +296,7 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                 (picker())
             }
         }
+        (lucky(ctx))
         section.sheet {
             @for (i, z) in ZODIAC.iter().enumerate() {
                 article.read data-z=(z.slug) {
@@ -325,7 +383,7 @@ pub fn dream_index(ctx: &Ctx, dreams: &[Dream]) -> Markup {
 }
 
 /// 뱀 꿈 머리 그림
-const SNAKE: &str = r##"<svg class="beast" viewBox="0 0 900 300" preserveAspectRatio="xMinYMid meet" role="img" aria-label="구불구불 기어가는 뱀 그림"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path id="s" d="M-40 236C60 236 80 92 180 92S300 236 400 236 520 92 620 92 700 190 776 176" stroke="#1d3f9c" stroke-width="62"/><path d="M-40 236C60 236 80 92 180 92S300 236 400 236 520 92 620 92 700 190 776 176" stroke="#fff" stroke-width="30" stroke-dasharray="1 58"/><path d="M-40 236C60 236 80 92 180 92S300 236 400 236 520 92 620 92 700 190 776 176" stroke="#c8281c" stroke-width="12" stroke-dasharray="1 58"/><path d="M838 160l34-8m0 0 18-14m-18 14 20 6" stroke="#c8281c" stroke-width="6"/></g><path d="M748 148c26-26 82-26 98 6 6 14-6 30-24 36-30 12-70 18-86-4-8-12-2-24 12-38z" fill="#1d3f9c"/><circle cx="804" cy="156" r="10" fill="#fff"/><circle cx="807" cy="156" r="5" fill="#1b2230"/></svg>"##;
+const SNAKE: &str = r##"<svg class="beast" viewBox="0 0 900 300" preserveAspectRatio="xMinYMid meet" role="img" aria-label="웃으며 기어가는 연두색 뱀 그림"><g fill="none" stroke-linecap="round"><path d="M-40 236C60 236 80 92 180 92S300 236 400 236 520 92 620 92 690 150 750 150" stroke="#6fb352" stroke-width="66"/><path d="M-40 236C60 236 80 92 180 92S300 236 400 236 520 92 620 92 690 150 750 150" stroke="#8ecf6d" stroke-width="54"/><path d="M-40 236C60 236 80 92 180 92S300 236 400 236 520 92 620 92 690 150 750 150" stroke="#f6f4c4" stroke-width="17" stroke-dasharray="1 52"/></g><g transform="translate(692 66) scale(.98)"><path d="M100 98v16m0 0-7 8m7-8 7 8" fill="none" stroke="#f0686b" stroke-width="5" stroke-linecap="round"/><ellipse cx="100" cy="66" rx="66" ry="52" fill="#8ecf6d" stroke="#6fb352" stroke-width="6"/><path d="M86 86q14 11 28 0" fill="none" stroke="#3a2c2a" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="68" cy="64" rx="9.375" ry="11.875" fill="#3a2c2a"/><circle cx="71.125" cy="59.625" r="3.875" fill="#fff"/><circle cx="64.875" cy="69.0" r="1.875" fill="#fff"/><ellipse cx="132" cy="64" rx="9.375" ry="11.875" fill="#3a2c2a"/><circle cx="135.125" cy="59.625" r="3.875" fill="#fff"/><circle cx="128.875" cy="69.0" r="1.875" fill="#fff"/><ellipse cx="52" cy="88" rx="10" ry="6.5" fill="#ff9d9d" opacity=".8"/><ellipse cx="148" cy="88" rx="10" ry="6.5" fill="#ff9d9d" opacity=".8"/><g fill="#f6c430"><circle cx="82" cy="24" r="6"/><circle cx="100" cy="19" r="7"/><circle cx="118" cy="24" r="6"/></g></g></svg>"##;
 
 pub fn dream_page(ctx: &Ctx, d: &Dream, dreams: &[Dream]) -> Markup {
     let path = format!("dream/{}.html", d.slug);

@@ -5,6 +5,7 @@
 mod calendar;
 mod dream;
 mod lotto;
+mod luck;
 mod pages;
 mod zodiac;
 
