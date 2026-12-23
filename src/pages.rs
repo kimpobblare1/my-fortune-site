@@ -19,6 +19,8 @@ pub struct Ctx {
     pub preview: bool,
     /// 추첨이 끝난 회차
     pub draws: Vec<Draw>,
+    /// 로또 실험 글을 보여 줄지
+    pub lab: bool,
 }
 
 impl Ctx {
@@ -410,6 +412,7 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                         li { b { (d.no) "회" } (result_balls(d)) p { @if top == 0 { "맞은 띠가 없었어요" } @else { (who) "띠 " (top) "개" } } }
                     } }
                 }
+                @if ctx.lab { p { "지난 1,255회에 모두 맞춰 보면 어떨까요? " a href=(crate::lab::PATH) { "띠별 번호로 1회부터 샀다면" } } }
                 p.small { "어떤 번호를 고르든 1등 확률은 8,145,060분의 1로 같아요. 만 19세 미만은 복권을 살 수 없어요. 복권이 부담이 된다면 도박문제 상담전화 1336에서 도움을 받을 수 있어요." }
             }
         }

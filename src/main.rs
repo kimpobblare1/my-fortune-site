@@ -32,7 +32,7 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: draws::load(Path::new("data/draws.csv"))? };
+    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: draws::load(Path::new("data/draws.csv"))?, lab: false };
     let mut all = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -45,6 +45,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let out = Path::new("dist");
+    ctx.lab = all || lab::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str());
     if out.exists() { fs::remove_dir_all(out)?; }
     copy_dir(Path::new("static"), out)?;
     let wasm = std::env::var("UNSELAB_WASM").unwrap_or_else(|_| "target/wasm32-unknown-unknown/release/unselab_wasm.wasm".into());
@@ -75,7 +76,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     files.extend(fortunes.iter().enumerate().map(|(i, f)| (format!("2027/{}.html", zodiac::ZODIAC[i].slug), pages::year_page(&ctx, i, f))));
 
-    if all || lab::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str()) {
+    if ctx.lab {
         files.push((lab::PATH.to_string(), lab::page(&ctx, &lab::run(Path::new("data/history.csv"))?)));
     }
 
