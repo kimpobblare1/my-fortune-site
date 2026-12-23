@@ -20,7 +20,7 @@
 
 | 위치 | 내용 |
 |---|---|
-| `content/dreams/` | 해몽 원고. 파일 하나가 해몽 한 편 |
+| `content/dreams/` | 해몽 원고(`.toml`)와 동물 그림(`.svg`). 이름이 같은 두 파일이 해몽 한 편 |
 | `src/calendar.rs` | 날짜와 일진 계산 |
 | `src/zodiac.rs` | 띠 사이 관계와 풀이 문장 |
 | `src/lotto.rs` | 띠별 로또 번호 |

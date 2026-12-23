@@ -19,8 +19,18 @@
     all('[data-pick]').forEach((b) => b.addEventListener('click', () => {
       choose(b.dataset.pick);
       store.set(b.dataset.pick);
+      // 바뀐 풀이로 화면을 옮기고, 제목을 잠깐 칠해 바뀐 곳을 알린다
       const panel = document.querySelector('.read.on');
-      if (panel && panel.getBoundingClientRect().top > innerHeight * 0.8) panel.scrollIntoView({ block: 'start' });
+      const title = panel.querySelector('h2');
+      panel.scrollIntoView({ block: 'start' });
+      title.focus({ preventScroll: true });
+      panel.classList.remove('fresh');
+      void panel.offsetWidth;
+      panel.classList.add('fresh');
+    }));
+    all('[data-back]').forEach((b) => b.addEventListener('click', () => {
+      document.querySelector('.ask').scrollIntoView({ block: 'start' });
+      document.querySelector('[data-pick][aria-pressed=true]').focus({ preventScroll: true });
     }));
   }
 
@@ -53,12 +63,17 @@
   // 꿈 장면 찾기
   const q = document.getElementById('q');
   if (q) q.addEventListener('input', () => {
-    const words = q.value.trim().split(/\s+/).filter((w) => w && !['뱀', '꿈', '꿈해몽', '해몽'].includes(w));
+    const words = q.value.replace(/꿈|해몽/g, ' ').trim().split(/\s+/).filter(Boolean);
+    // '여우가'처럼 조사가 붙은 말은 조사를 떼고 한 번 더 찾는다
+    const hit = (keys, w) => keys.includes(w) || keys.includes(w.replace(/(에게|한테|이|가|을|를|은|는|에)$/, '') || w);
     let shown = 0;
     all('#scenes li').forEach((li) => {
-      li.hidden = !words.every((w) => li.dataset.keys.includes(w));
+      li.hidden = !words.every((w) => hit(li.dataset.keys, w));
       if (!li.hidden) shown += 1;
     });
+    all('.act').forEach((g) => { g.hidden = !g.querySelector('li:not([hidden])'); });
+    const zoo = document.getElementById('zoo');
+    if (zoo) zoo.hidden = words.length > 0;
     document.getElementById('none').hidden = shown > 0;
   });
 }

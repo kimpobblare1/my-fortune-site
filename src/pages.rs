@@ -1,6 +1,6 @@
 //! 페이지 템플릿
 use crate::calendar::{Date, STEMS};
-use crate::dream::Dream;
+use crate::dream::{Dream, ACTS};
 use crate::lotto;
 use crate::zodiac::{birth_years, relation, Tone, ZODIAC};
 use maud::{html, Markup, PreEscaped, DOCTYPE};
@@ -29,7 +29,7 @@ struct Head<'a> { path: &'a str, title: &'a str, description: &'a str, active: &
 fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
     let up = "../".repeat(h.path.matches('/').count());
     let canonical = format!("{BASE}{}", if h.path == "index.html" { "" } else { h.path });
-    let nav = [("index.html", "이번 주 띠별 운세"), ("lotto.html", "띠별 로또"), ("dream/snake.html", "꿈해몽")];
+    let nav = [("index.html", "이번 주 띠별 운세"), ("lotto.html", "띠별 로또"), ("dream/index.html", "꿈해몽")];
     html! {
         (DOCTYPE)
         html lang="ko" {
@@ -99,6 +99,10 @@ fn leaf_top(d: Date, note: Option<&str>) -> Markup {
     }
 }
 
+fn read_head(title: Markup) -> Markup {
+    html! { div.read-head { h2 tabindex="-1" { (title) } button type="button" data-back { "다른 띠 고르기" } } }
+}
+
 fn picker() -> Markup {
     html! {
         div.picker role="group" aria-label="띠 고르기" {
@@ -143,16 +147,16 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
                 }
             }
             div.ask {
-                h1 { "이번 주, 내 띠에 좋은 날" }
+                h1 { span { "이번 주," } " " span { "내 띠에 좋은 날" } }
                 p { (mon.m) "월 " (mon.d) "일 월요일부터 " (sun.m) "월 " (sun.d) "일 일요일까지예요. 띠를 고르면 날마다 이유까지 풀어 드려요." }
                 (picker())
                 p.small { "음력설 전에 태어났다면 한 해 앞의 띠예요. 1967년 1월생은 양띠가 아니라 말띠예요." }
             }
         }
-        section.sheet #reading aria-live="polite" {
+        section.sheet #reading {
             @for (i, z) in ZODIAC.iter().enumerate() {
                 article.read data-z=(z.slug) {
-                    h2 { (z.name) "띠의 이번 주" }
+                    (read_head(html! { (z.name) "띠의 이번 주" }))
                     ul {
                         @for d in week {
                             @let r = relation(i, d.ganzhi().1);
@@ -205,11 +209,10 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
                 div.teaser data-z=(z.slug) { p { (z.name) "띠" } (balls(sat, i)) }
             }
         }
-        @for d in dreams {
-            section.dreams {
-                h2 { "어젯밤 " (d.name) " 꿈, 어떤 장면이었나요?" }
-                ul { @for s in &d.scenes { li { a href={ "dream/" (d.slug) ".html#" (s.id) } { (s.title) } } } }
-            }
+        section.dreams {
+            h2 { "어젯밤 꿈에 무엇이 나왔나요?" }
+            (animals(dreams, "dream/", None))
+            p { a href="dream/index.html" { "모든 꿈 장면 찾아보기" } }
         }
     })
 }
@@ -231,15 +234,15 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                 div.leaves { article.leaf.sat.on { (leaf_top(sat, Some(&format!("로또 {draw}회 추첨일")))) } }
             } }
             div.ask {
-                h1 { (draw) "회 띠별 로또 번호" }
+                h1 { span { (draw) "회" } " " span { "띠별 로또 번호" } }
                 p { "띠를 고르면 번호 여섯 개와 그 번호를 고른 이유가 나와요." }
                 (picker())
             }
         }
-        section.sheet aria-live="polite" {
+        section.sheet {
             @for (i, z) in ZODIAC.iter().enumerate() {
                 article.read data-z=(z.slug) {
-                    h2 { (draw) "회 " (z.name) "띠 번호" }
+                    (read_head(html! { (draw) "회 " (z.name) "띠 번호" }))
                     ol.why { @for p in lotto::picks(sat, i) {
                         li { span class={ "ball c" ((p.number - 1) / 10) } { (p.number) } span { (p.why) br; b { (p.element.name()) } } }
                     } }
@@ -282,24 +285,63 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
     })
 }
 
+/// 동물 그림 목록. `skip`은 지금 보고 있는 동물
+fn animals(dreams: &[Dream], up: &str, skip: Option<&str>) -> Markup {
+    html! {
+        ul.animals { @for d in dreams.iter().filter(|d| Some(d.slug.as_str()) != skip) {
+            li { a href={ (up) (d.slug) ".html" } { (PreEscaped(&d.art)) b { (d.name) " 꿈" } } }
+        } }
+    }
+}
+
+pub fn dream_index(ctx: &Ctx, dreams: &[Dream]) -> Markup {
+    let title = "꿈해몽: 동물과 행동으로 찾기 | 운세연구소";
+    let desc = "뱀, 돼지, 개, 여우, 곰, 문어, 두꺼비 꿈을 따라오는, 무는, 감는, 집에 들어오는 장면으로 나눠 찾아보세요.";
+    layout(ctx, Head { path: "dream/index.html", title, description: desc, active: "dream/index.html" }, html! {
+        section.dream-hero.finder {
+            div {
+                h1 { span { "어젯밤 꿈에" } " " span { "무엇이 나왔나요?" } }
+                label for="q" { "꿈을 짧게 적어 보세요" }
+                input #q type="search" placeholder="예: 여우가 따라오는 꿈" autocomplete="off";
+            }
+            div #zoo { (animals(dreams, "", None)) }
+        }
+        section.acts #scenes {
+            h2 { "무슨 일이 있었는지로 찾기" }
+            p #none hidden { "맞는 장면이 아직 없어요. ‘여우’, ‘무는’처럼 짧은 낱말로 찾아보세요." }
+            div { @for act in ACTS {
+                @let found: Vec<_> = dreams.iter().flat_map(|d| d.scenes.iter().filter(|s| s.act == act).map(move |s| (d, s))).collect();
+                @if !found.is_empty() {
+                    div.act {
+                        h3 { (act) }
+                        ul { @for (d, s) in found {
+                            li data-keys={ (d.name) " " (s.title) " " (s.keys) } { a href={ (d.slug) ".html#" (s.id) } { (s.title) } }
+                        } }
+                    }
+                }
+            } }
+        }
+    })
+}
+
 /// 뱀 꿈 머리 그림
 const SNAKE: &str = r##"<svg class="beast" viewBox="0 0 900 300" preserveAspectRatio="xMinYMid meet" role="img" aria-label="구불구불 기어가는 뱀 그림"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path id="s" d="M-40 236C60 236 80 92 180 92S300 236 400 236 520 92 620 92 700 190 776 176" stroke="#1d3f9c" stroke-width="62"/><path d="M-40 236C60 236 80 92 180 92S300 236 400 236 520 92 620 92 700 190 776 176" stroke="#fff" stroke-width="30" stroke-dasharray="1 58"/><path d="M-40 236C60 236 80 92 180 92S300 236 400 236 520 92 620 92 700 190 776 176" stroke="#c8281c" stroke-width="12" stroke-dasharray="1 58"/><path d="M838 160l34-8m0 0 18-14m-18 14 20 6" stroke="#c8281c" stroke-width="6"/></g><path d="M748 148c26-26 82-26 98 6 6 14-6 30-24 36-30 12-70 18-86-4-8-12-2-24 12-38z" fill="#1d3f9c"/><circle cx="804" cy="156" r="10" fill="#fff"/><circle cx="807" cy="156" r="5" fill="#1b2230"/></svg>"##;
 
-pub fn dream_page(ctx: &Ctx, d: &Dream) -> Markup {
+pub fn dream_page(ctx: &Ctx, d: &Dream, dreams: &[Dream]) -> Markup {
     let path = format!("dream/{}.html", d.slug);
     let title = format!("{} | 운세연구소", d.title);
     // 이번 주에 이 동물의 띠 날이 언제인지
     let beast = ZODIAC.iter().position(|z| z.name == d.name);
-    layout(ctx, Head { path: &path, title: &title, description: &d.description, active: "dream/snake.html" }, html! {
+    layout(ctx, Head { path: &path, title: &title, description: &d.description, active: "dream/index.html" }, html! {
         section.dream-hero {
-            (PreEscaped(SNAKE))
+            @if d.slug == "snake" { (PreEscaped(SNAKE)) } @else { div.portrait { (PreEscaped(&d.art)) } }
             div {
                 h1 { (d.name) " 꿈 해몽" }
                 p { (d.lead) }
                 label for="q" { "꿈에서 본 장면" }
                 input #q type="search" placeholder="예: 따라오는, 물린, 검은" autocomplete="off";
                 ul #scenes { @for s in &d.scenes {
-                    li data-keys={ (s.title) " " (s.keys) } { a href={ "#" (s.id) } { (s.title) } }
+                    li data-keys={ (d.name) " " (s.title) " " (s.keys) } { a href={ "#" (s.id) } { (s.title) } }
                 } }
                 p #none hidden { "맞는 장면이 없어요. ‘무는’, ‘집’처럼 짧은 낱말로 찾아보세요." }
             }
@@ -319,6 +361,10 @@ pub fn dream_page(ctx: &Ctx, d: &Dream) -> Markup {
                     }
                 }
             }
+        }
+        section.dreams {
+            h2 { "다른 동물 꿈" }
+            (animals(dreams, "", Some(&d.slug)))
         }
         section.band {
             div {

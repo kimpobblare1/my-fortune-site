@@ -41,8 +41,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut files = vec![
         ("index.html".to_string(), pages::home(&ctx, &dreams)),
         ("lotto.html".to_string(), pages::lotto_page(&ctx)),
+        ("dream/index.html".to_string(), pages::dream_index(&ctx, &dreams)),
     ];
-    files.extend(dreams.iter().map(|d| (format!("dream/{}.html", d.slug), pages::dream_page(&ctx, d))));
+    files.extend(dreams.iter().map(|d| (format!("dream/{}.html", d.slug), pages::dream_page(&ctx, d, &dreams))));
 
     let mut map = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     for (path, body) in &files {

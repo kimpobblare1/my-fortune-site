@@ -13,6 +13,9 @@ pub struct Dream {
     pub rule_title: String,
     pub rules: Vec<Rule>,
     pub scenes: Vec<Scene>,
+    /// 같은 이름의 .svg 그림
+    #[serde(skip)]
+    pub art: String,
 }
 
 #[derive(Deserialize)]
@@ -36,6 +39,8 @@ pub struct Scene {
     pub id: String,
     pub title: String,
     pub keys: String,
+    /// 꿈속에서 일어난 일. ACTS 가운데 하나
+    pub act: String,
     pub lean: Lean,
     pub old: String,
     pub mind: String,
@@ -43,11 +48,25 @@ pub struct Scene {
     pub todo: String,
 }
 
+/// 해몽 첫 화면에서 장면을 묶는 순서
+pub const ACTS: [&str; 8] = [
+    "따라와요", "물어요", "감거나 안겨요", "집에 들어와요",
+    "죽이거나 쫓아내요", "떠나거나 사라져요", "얻거나 먹어요", "모습이 특별해요",
+];
+
+fn load_one(p: &Path) -> Result<Dream, Box<dyn Error>> {
+    let mut d: Dream = toml::from_str(&fs::read_to_string(p)?).map_err(|e| format!("{}: {e}", p.display()))?;
+    if let Some(s) = d.scenes.iter().find(|s| !ACTS.contains(&s.act.as_str())) {
+        return Err(format!("{}: 모르는 act예요: {}", p.display(), s.act).into());
+    }
+    let svg = p.with_extension("svg");
+    d.art = fs::read_to_string(&svg).map_err(|e| format!("{}: {e}", svg.display()))?;
+    Ok(d)
+}
+
 pub fn load(dir: &Path) -> Result<Vec<Dream>, Box<dyn Error>> {
     let mut paths: Vec<_> = fs::read_dir(dir)?.map(|e| e.map(|e| e.path())).collect::<Result<_, _>>()?;
     paths.retain(|p| p.extension().is_some_and(|x| x == "toml"));
     paths.sort();
-    paths.iter()
-        .map(|p| toml::from_str(&fs::read_to_string(p)?).map_err(|e| format!("{}: {e}", p.display()).into()))
-        .collect()
+    paths.iter().map(|p| load_one(p)).collect()
 }
