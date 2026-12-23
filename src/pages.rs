@@ -1,10 +1,11 @@
 //! 페이지 템플릿
 use crate::calendar::{Date, STEMS};
 use crate::draws::Draw;
-use crate::dream::{Dream, ACTS};
+use crate::dream::{Dream, Kind, ACTS};
 use crate::lotto;
 use crate::lunar;
 use crate::luck::{self, Rank};
+use crate::weekly::{self, Weekly};
 use crate::newyear::{self, Fortune, YEAR};
 use crate::zodiac::{birth_years, relation, Relation, Tone, ZODIAC};
 use maud::{html, Markup, PreEscaped, DOCTYPE};
@@ -61,6 +62,7 @@ pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
                 meta property="og:site_name" content="운세연구소";
                 meta property="og:image" content={ (BASE) "assets/og.png" };
                 meta name="twitter:card" content="summary_large_image";
+                link rel="alternate" type="application/rss+xml" title="운세연구소 새 글" href={ (up) "rss.xml" };
                 link rel="icon" type="image/svg+xml" href={ (up) "favicon.svg" };
                 link rel="preload" href={ (up) "assets/hahmlet-800.woff2" } as="font" type="font/woff2" crossorigin;
                 link rel="stylesheet" href={ (up) "assets/site.css" };
@@ -146,7 +148,7 @@ fn picker() -> Markup {
     }
 }
 
-pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
+pub fn home(ctx: &Ctx, dreams: &[Dream], words: &Weekly) -> Markup {
     let week = ctx.week();
     let (mon, sun) = (week[0], week[6]);
     let sat = ctx.saturday();
@@ -188,15 +190,20 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
             @for (i, z) in ZODIAC.iter().enumerate() {
                 article.read #(z.slug) data-z=(z.slug) {
                     (read_head(html! { (z.name) "띠의 이번 주" }))
+                    p.sum { (weekly::summary(i, &week)) }
+                    dl.when-to { @for (what, d) in weekly::picks(i, &week) { div { dt { (what) } dd { (d.d) "일 " (d.weekday_name()) } } } }
                     ul {
                         @for d in week {
                             @let r = relation(i, d.ganzhi().1);
                             @if r.tone() != Tone::Plain {
+                                @let (title, text) = words.theme(i, d);
                                 li class=(if r.tone() == Tone::Good { "good" } else { "care" }) {
                                     p.when { b { (d.d) } span { (d.weekday_name()) "요일" } }
                                     div {
-                                        h3 { @if r.tone() == Tone::Good { "좋은 날" } @else { "조심할 날" } }
-                                        p { (day_name(d)) "은 " (ZODIAC[d.ganzhi().1].name) "의 날, " (z.name) "띠와는 " (r.label()) " 관계예요. " (r.meaning()) }
+                                        h3 { (title) }
+                                        p { (words.day(i, d)) }
+                                        p { (text) }
+                                        p.small { (day_name(d)) ", " (ZODIAC[d.ganzhi().1].name) "의 날. " (z.name) "띠와 " (r.label()) }
                                     }
                                 }
                             }
@@ -227,7 +234,7 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
             }
             details {
                 summary { "좋은 날은 어떻게 정하나요?" }
-                p { "날마다 붙는 이름인 일진에는 띠가 하나씩 들어 있어요. 그날의 띠와 내 띠가 전통 명리에서 말하는 육합, 삼합이면 좋은 날로, 충, 해, 형이면 조심할 날로 표시해요. 점수를 지어내거나 무작위로 고르지 않아서 누가 계산해도 같은 결과가 나와요." }
+                p { "날마다 붙는 이름인 일진에는 띠가 하나씩 들어 있어요. 그날의 띠와 내 띠가 전통 명리에서 말하는 육합, 삼합이면 좋은 날로, 충, 해, 형이면 조심할 날로 표시해요. 그날의 주제와 할 일은 일진의 앞글자인 천간이 내 띠의 오행과 어떤 사이인지로 정해요. 무작위로 고르지 않아서 누가 계산해도 같은 결과가 나와요." }
             }
         }
         section.next-year {
@@ -247,7 +254,7 @@ pub fn home(ctx: &Ctx, dreams: &[Dream]) -> Markup {
         }
         section.dreams {
             h2 { "어젯밤 꿈에 무엇이 나왔나요?" }
-            (animals(dreams, "dream/", None))
+            (animals(dreams.iter().take(8), "dream/"))
             p { a href="dream/index.html" { "모든 꿈 장면 찾아보기" } }
         }
     })
@@ -544,29 +551,35 @@ pub fn year_page(ctx: &Ctx, i: usize, f: &Fortune) -> Markup {
     })
 }
 
-/// 동물 그림 목록. `skip`은 지금 보고 있는 동물
-fn animals(dreams: &[Dream], up: &str, skip: Option<&str>) -> Markup {
+/// 꿈 그림 목록
+fn animals<'a>(dreams: impl Iterator<Item = &'a Dream>, up: &str) -> Markup {
     html! {
-        ul.animals { @for d in dreams.iter().filter(|d| Some(d.slug.as_str()) != skip) {
+        ul.animals { @for d in dreams {
             li { a href={ (up) (d.slug) ".html" } { (PreEscaped(&d.art)) b { (d.name) " 꿈" } } }
         } }
     }
 }
 
 pub fn dream_index(ctx: &Ctx, dreams: &[Dream]) -> Markup {
-    let title = "꿈해몽: 동물과 행동으로 찾기 | 운세연구소";
-    let desc = "뱀, 돼지, 개, 여우, 곰, 문어, 두꺼비 꿈을 따라오는, 무는, 감는, 집에 들어오는 장면으로 나눠 찾아보세요.";
-    layout(ctx, Head { path: "dream/index.html", title, description: desc, active: "dream/index.html" }, html! {
+    let title = "꿈해몽: 무엇이 나왔고 무슨 일이 있었나요? | 운세연구소";
+    let names = dreams.iter().map(|d| d.name.as_str()).collect::<Vec<_>>().join(", ");
+    let desc = format!("{names} 꿈을 장면마다 나눠 풀었어요. 따라오는, 빠지는, 받는, 집에 들어오는 꿈까지 짧게 적어 찾아보세요.");
+    layout(ctx, Head { path: "dream/index.html", title, description: &desc, active: "dream/index.html" }, html! {
         section.dream-hero.finder {
             div {
                 h1 { span { "어젯밤 꿈에" } " " span { "무엇이 나왔나요?" } }
                 label for="q" { "꿈을 짧게 적어 보세요" }
-                input #q type="search" placeholder="예: 여우가 따라오는 꿈" autocomplete="off";
+                input #q type="search" placeholder="예) 여우가 따라오는 꿈" autocomplete="off";
             }
-            div #zoo { (animals(dreams, "", None)) }
+            div #zoo {
+                @for (kind, name) in [(Kind::Thing, "사람과 사물"), (Kind::Animal, "동물")] {
+                    @if dreams.iter().any(|d| d.kind == kind) { h2 { (name) } (animals(dreams.iter().filter(|d| d.kind == kind), "")) }
+                }
+            }
         }
         section.acts #scenes {
             h2 { "무슨 일이 있었는지로 찾기" }
+            p #near hidden { "꼭 맞는 장면은 없어서 비슷한 장면을 골랐어요." }
             p #none hidden { "맞는 장면이 아직 없어요. ‘여우’, ‘무는’처럼 짧은 낱말로 찾아보세요." }
             div { @for act in ACTS {
                 @let found: Vec<_> = dreams.iter().flat_map(|d| d.scenes.iter().filter(|s| s.act == act).map(move |s| (d, s))).collect();
@@ -598,10 +611,11 @@ pub fn dream_page(ctx: &Ctx, d: &Dream, dreams: &[Dream]) -> Markup {
                 h1 { (d.name) " 꿈 해몽" }
                 p { (d.lead) }
                 label for="q" { "꿈에서 본 장면" }
-                input #q type="search" placeholder="예: 따라오는, 물린, 검은" autocomplete="off";
+                input #q type="search" placeholder={ "예) " (d.scenes[0].title) } autocomplete="off";
                 ul #scenes { @for s in &d.scenes {
                     li data-keys={ (d.name) " " (s.title) " " (s.keys) } { a href={ "#" (s.id) } { (s.title) } }
                 } }
+                p #near hidden { "꼭 맞는 장면은 없어서 비슷한 장면을 골랐어요." }
                 p #none hidden { "맞는 장면이 없어요. ‘무는’, ‘집’처럼 짧은 낱말로 찾아보세요." }
             }
         }
@@ -621,9 +635,16 @@ pub fn dream_page(ctx: &Ctx, d: &Dream, dreams: &[Dream]) -> Markup {
                 }
             }
         }
+        @if !d.faq.is_empty() {
+            section.rules {
+                h2 { "많이 묻는 것" }
+                dl { @for f in &d.faq { div { dt { (f.q) } dd { (f.a) } } } }
+            }
+        }
         section.dreams {
-            h2 { "다른 동물 꿈" }
-            (animals(dreams, "", Some(&d.slug)))
+            h2 { "다른 꿈도 찾아보세요" }
+            (animals(dreams.iter().filter(|x| x.slug != d.slug).take(8), ""))
+            p { a href="index.html" { "모든 꿈 장면 찾아보기" } }
         }
         section.band {
             div {

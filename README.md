@@ -19,7 +19,8 @@
 
 | 위치 | 내용 |
 |---|---|
-| `content/dreams/` | 해몽 원고(`.toml`)와 그림(`.svg`). 이름이 같은 두 파일이 한 편 |
+| `content/dreams/` | 해몽 원고(`.toml`)와 그림(`.svg`). 이름이 같은 두 파일이 한 편. **`date`에 적은 날 아침에 저절로 공개**돼요 |
+| `content/weekly.toml` | 주간 운세 문장 |
 | `content/year2027/` | 2027 신년운세 |
 | `content/personality/` | 띠별 성격 |
 | `content/guides/` | 사주 익히기 글 |
@@ -35,10 +36,12 @@
 4. `cargo run --release`
 5. `dist` 폴더에서 `python3 -m http.server`를 실행하고 http://localhost:8000 을 열어요.
 
-`cargo run --release -- --date 2026-12-28`처럼 날짜를 정하거나, `--preview`를 붙여 광고 없이 만들 수 있어요.
+`cargo run --release -- --date 2026-12-28`처럼 날짜를 정하거나, `--preview`를 붙여 광고 없이, `--all`을 붙여 아직 공개 전인 해몽까지 만들 수 있어요.
 
 ## 계산 코드
 
 `src/calendar.rs` 일진, `src/lunar.rs` 한국 음력, `src/saju.rs` 사주, `src/zodiac.rs` 띠 관계, `src/lotto.rs` 로또 번호, `src/luck.rs` 운 순위, `wasm/` 브라우저 계산기, `fetch-draw/` 당첨번호 받기
 
 글꼴: Hahmlet (SIL Open Font License 1.1)
+
+새 글 알림은 `rss.xml`에 저절로 적혀요.

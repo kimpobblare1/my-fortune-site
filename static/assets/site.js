@@ -146,14 +146,14 @@
     const words = q.value.replace(/꿈|해몽/g, ' ').trim().split(/\s+/).filter(Boolean);
     // '여우가'처럼 조사가 붙은 말은 조사를 떼고 한 번 더 찾는다
     const hit = (keys, w) => keys.includes(w) || keys.includes(w.replace(/(에게|한테|이|가|을|를|은|는|에)$/, '') || w);
-    let shown = 0;
-    all('#scenes li').forEach((li) => {
-      li.hidden = !words.every((w) => hit(li.dataset.keys, w));
-      if (!li.hidden) shown += 1;
-    });
+    const items = all('#scenes li').map((li) => [li, words.filter((w) => hit(li.dataset.keys, w)).length]);
+    const most = Math.max(0, ...items.map(([, n]) => n));
+    // 모든 낱말이 맞는 장면이 없으면 가장 많이 맞는 장면을 보여 준다
+    items.forEach(([li, n]) => { li.hidden = words.length > 0 && (n === 0 || n < most); });
     all('.act').forEach((g) => { g.hidden = !g.querySelector('li:not([hidden])'); });
     const zoo = document.getElementById('zoo');
     if (zoo) zoo.hidden = words.length > 0;
-    document.getElementById('none').hidden = shown > 0;
+    document.getElementById('none').hidden = !words.length || most > 0;
+    document.getElementById('near').hidden = most === 0 || most === words.length;
   });
 }

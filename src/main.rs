@@ -1,6 +1,7 @@
 //! 운세연구소 정적 사이트 생성기
 //!   cargo run --release                      오늘 날짜로 dist/ 생성
 //!   cargo run --release -- --date 2026-12-23  날짜 지정
+//!   cargo run --release -- --all              아직 공개 전인 해몽까지 모두 생성
 //!   cargo run --release -- --preview          광고 없이, 검색 제외로 생성
 
 use unselab::{calendar, lunar, saju, zodiac};
@@ -12,6 +13,8 @@ mod luck;
 mod more;
 mod newyear;
 mod pages;
+mod rss;
+mod weekly;
 
 
 use unselab::calendar::Date;
@@ -29,10 +32,12 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: draws::load(Path::new("data/draws.csv"))? };
+    let mut all = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--preview" => ctx.preview = true,
+            "--all" => all = true,
             "--date" => ctx.today = args.next().as_deref().and_then(Date::parse).ok_or("--date 뒤에는 2026-12-23 같은 날짜가 필요해요")?,
             _ => return Err(format!("모르는 옵션이에요: {a}").into()),
         }
@@ -45,12 +50,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::copy(&wasm, out.join("assets/saju.wasm")).map_err(|_| "사주 계산기 파일이 없어요. 먼저 실행해 주세요: cargo build --release -p unselab-wasm --target wasm32-unknown-unknown")?;
     for dir in ["dream", "2027", "saju", "zodiac", "blog", "daily"] { fs::create_dir_all(out.join(dir))?; }
 
-    let dreams = dream::load(Path::new("content/dreams"))?;
+    let dreams = dream::load(Path::new("content/dreams"), (!all).then_some(ctx.today))?;
+    let words = weekly::load(Path::new("content/weekly.toml"))?;
     let fortunes = newyear::load(Path::new("content/year2027"))?;
     let people = more::load_personalities(Path::new("content/personality"))?;
     let guides = more::load_guides(Path::new("content/guides"))?;
     let mut files = vec![
-        ("index.html".to_string(), pages::home(&ctx, &dreams)),
+        ("index.html".to_string(), pages::home(&ctx, &dreams, &words)),
         ("lotto.html".to_string(), pages::lotto_page(&ctx)),
         ("dream/index.html".to_string(), pages::dream_index(&ctx, &dreams)),
         ("2027/index.html".to_string(), pages::year_index(&ctx, &fortunes)),
@@ -72,8 +78,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (path, body) in &files {
         fs::write(out.join(path), body.clone().into_string())?;
         let url = if path == "index.html" { "" } else { path };
-        map += &format!("  <url><loc>{}{url}</loc></url>\n", pages::BASE);
+        // 바뀐 날을 확실히 아는 페이지에만 적는다
+        let changed = match path.as_str() {
+            "index.html" | "lotto.html" => Some(ctx.today.monday().iso()),
+            "dream/index.html" => dreams.first().map(|d| d.date.clone()),
+            _ => dreams.iter().find(|d| *path == format!("dream/{}.html", d.slug)).map(|d| d.date.clone()),
+        };
+        let lastmod = changed.map(|d| format!("<lastmod>{d}</lastmod>")).unwrap_or_default();
+        map += &format!("  <url><loc>{}{url}</loc>{lastmod}</url>\n", pages::BASE);
     }
+    fs::write(out.join("rss.xml"), rss::feed(&ctx, &dreams, &fortunes))?;
     fs::write(out.join("404.html"), more::not_found(&ctx).into_string())?;
     for (old, new) in more::moves() {
         if files.iter().all(|(p, _)| *p != new) { return Err(format!("{old}: 옮겨 갈 {new}가 없어요").into()); }

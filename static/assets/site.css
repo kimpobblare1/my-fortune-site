@@ -268,3 +268,10 @@ input::placeholder{color:#4a6fc4;opacity:1;font-size:16px;font-weight:400}
 .birth input:not([type]):focus::placeholder,#q:focus::placeholder{color:transparent}
 .birth input:not([type]):not(:placeholder-shown){font-weight:700}
 @media(max-width:400px){.birth input:not([type]){padding:0 9px}.birth input::placeholder{font-size:15px}}
+
+/* 주간 풀이 */
+.sum{margin-top:14px;font-size:20px;max-width:38em}
+.when-to{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.when-to div{flex:1 1 140px;background:#fff6da;padding:12px 14px}.when-to dt{font-size:16px;color:var(--soft)}.when-to dd{font:800 22px/1.4 var(--display)}
+.read li p+p{margin-top:6px}.read li p.small{font-size:15px}
+.finder #zoo h2{font-size:24px;margin-top:28px}
