@@ -7,8 +7,8 @@ use maud::{html, Markup, PreEscaped};
 use std::{error::Error, fs, path::Path};
 
 pub const PATH: &str = "lab/zodiac-lotto.html";
-/// 운영자가 확인하기 전까지는 `--all`로 만들 때만 나온다. 공개할 날짜를 적으면 그날부터 나온다.
-pub const OPEN: Option<&str> = None;
+/// 이 날짜부터 공개한다. `None`이면 `--all`로 만들 때만 나온다.
+pub const OPEN: Option<&str> = Some("2026-12-23");
 
 /// 1~87회는 한 게임에 2,000원, 88회부터 1,000원
 fn price(no: i64) -> i64 { if no <= 87 { 2000 } else { 1000 } }

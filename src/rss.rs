@@ -39,6 +39,9 @@ pub fn feed(ctx: &Ctx, dreams: &[Dream], fortunes: &[Fortune]) -> String {
         let path = format!("2027/{}.html", z.slug);
         Item { title: format!("2027년 {}띠 운세: {}", z.name, f.hook), guid: path.clone(), path, text: f.description.clone(), date: opened }
     }));
+    if let (true, Some(date)) = (ctx.lab, crate::lab::OPEN.and_then(Date::parse)) {
+        items.insert(0, Item { title: "띠별 번호로 1회부터 1255회까지 로또를 샀다면?".into(), path: crate::lab::PATH.into(), guid: crate::lab::PATH.into(), text: "열두 띠 번호를 지난 로또 1,255회에 모두 맞춰 보고 결과를 그래프로 정리했어요.".into(), date });
+    }
     items.sort_by_key(|i| -i.date.jdn());
     items.truncate(30);
 
