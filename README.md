@@ -28,7 +28,6 @@
 | `data/draws.csv` | 당첨번호. 여기 있는 회차만 적중 기록에 나와요 |
 | `src/lab.rs`, `data/history.csv` | 로또 1,255회 실험 글. `OPEN`에 날짜를 적으면 공개 |
 | `src/check.rs`, `src/check_page.rs` | 로또 번호 당첨 이력 조회. `OPEN`에 날짜를 적으면 공개 |
-| `src/shops.rs`, `src/stores.rs`, `data/stores.tsv` | 로또 명당 찾기. `OPEN`에 날짜를 적으면 공개 |
 | `src/more.rs` | 소개, 문의, 개인정보처리방침 |
 
 ## 내 컴퓨터에서 만들어 보기

@@ -317,14 +317,8 @@ figure{margin:24px 0 0}figcaption b{display:block;font-size:19px}figcaption span
 .past .hit{outline-width:3px;outline-offset:-3px}.sum dd{white-space:nowrap}.sum+.small{margin-top:12px}
 @media(max-width:480px){.sum{grid-template-columns:1fr;gap:10px}.sum div{display:flex;justify-content:space-between;align-items:baseline}}
 
-/* 명당 찾기 */
-.where button{width:100%;min-height:56px;border:0;background:var(--ink);color:#fff;font:700 19px/1.2 var(--body);cursor:pointer}.where button:disabled{background:#5a6472}
-.where .small{margin:10px 0 0;font-weight:400}.where select{max-width:none}.where select[hidden]{display:none}
-.shops{border-top:2px solid var(--ink);margin-top:18px}.shops>li{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;padding:18px 0;border-bottom:1px solid var(--line)}
-.many{font-size:17px;white-space:nowrap}.many b{font:800 34px/1.1 var(--display);margin-right:2px}.shops h3{font-size:20px;line-height:1.4;overflow-wrap:anywhere}.shops p{margin:2px 0 0}.shops .small{font-size:16px;color:var(--soft)}.shops .way{font-weight:700;color:var(--blue)}.shops a{display:inline-block;padding:8px 0;color:var(--blue)}
-.shopbars .row{grid-template-columns:88px minmax(0,1fr) 72px}
+/* 로또 도구 버튼 */
 .tools-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:0 var(--gut);margin-top:40px}.tools-nav a{background:#fff6da;border:2px solid var(--ink);padding:20px;color:var(--ink);text-decoration:none}.tools-nav b{display:block;font:800 22px/1.35 var(--display)}.tools-nav span{color:var(--soft);font-size:17px}
-@media(max-width:480px){.shops>li{grid-template-columns:66px minmax(0,1fr);gap:8px}.many b{font-size:29px}}
 .tools-nav a:focus-visible,.go:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .go{display:inline-block;margin-top:6px;padding:13px 20px;background:var(--ink);color:#fff!important;font-weight:700;text-decoration:none!important}
 @media(hover:hover){.tools-nav a:hover{background:#f6c430}}

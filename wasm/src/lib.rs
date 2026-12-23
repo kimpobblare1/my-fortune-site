@@ -36,21 +36,6 @@ pub extern "C" fn check(a: u32, b: u32, c: u32, d: u32, e: u32, f: u32) {
     OUT.with(|o| *o.borrow_mut() = page.into_string());
 }
 
-fn text(f: impl FnOnce(&str) -> String) {
-    let page = DATA.with(|t| f(&String::from_utf8_lossy(&t.borrow())));
-    OUT.with(|o| *o.borrow_mut() = page);
-}
-
-/// 지역별 명당. gu가 음수면 시도 전체. 자료의 첫 줄에 화면에 보일 지역 이름을 넣는다.
-#[no_mangle]
-pub extern "C" fn shops_area(sido: usize, gu: i32) {
-    text(|t| { let (title, data) = t.split_once('\n').unwrap_or(("", t)); unselab::shops::area(data, title, sido, usize::try_from(gu).ok()).into_string() });
-}
-
-/// 내 주변 명당
-#[no_mangle]
-pub extern "C" fn shops_near(lat: f64, lng: f64) { text(|t| unselab::shops::near(t, (lat, lng)).into_string()); }
-
 #[no_mangle]
 pub extern "C" fn result_ptr() -> *const u8 { OUT.with(|o| o.borrow().as_ptr()) }
 

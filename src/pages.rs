@@ -23,8 +23,6 @@ pub struct Ctx {
     pub lab: bool,
     /// 번호 조회 페이지를 보여 줄지
     pub check: bool,
-    /// 명당 페이지를 보여 줄지
-    pub stores: bool,
 }
 
 impl Ctx {
@@ -44,7 +42,6 @@ pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
     let up = if h.path == "404.html" { "/".to_string() } else { "../".repeat(h.path.matches('/').count()) };
     let canonical = format!("{BASE}{}", if h.path == "index.html" { "" } else { h.path });
     let mut nav = vec![("index.html", "주간 운세"), ("lotto.html", "띠별 로또"), ("dream/index.html", "꿈해몽"), ("2027/index.html", "2027 신년운세"), ("saju-fortune.html", "내 사주"), ("zodiac.html", "띠 찾기")];
-    if ctx.stores { nav.insert(2, (crate::stores::PATH, "로또 명당")); }
     if ctx.check { nav.insert(2, (crate::check_page::PATH, "내 번호 조회")); }
     html! {
         (DOCTYPE)
@@ -147,9 +144,8 @@ fn read_head(title: Markup) -> Markup {
 
 /// 로또 도구로 가는 큰 버튼
 fn tools(ctx: &Ctx) -> Markup {
-    html! { @if ctx.stores || ctx.check { nav.tools-nav aria-label="로또 도구" {
+    html! { @if ctx.check { nav.tools-nav aria-label="로또 도구" {
         @if ctx.check { a href=(crate::check_page::PATH) { b { "내 번호 당첨 이력" } span { "내 번호가 지난 회차에서 몇 등이었는지 찾아요" } } }
-        @if ctx.stores { a href=(crate::stores::PATH) { b { "우리 동네 로또 명당" } span { "내 주변에서 1등이 나온 자리를 찾아요" } } }
     } } }
 }
 
