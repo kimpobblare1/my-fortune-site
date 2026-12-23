@@ -1,0 +1,9 @@
+[package]
+name = "unselab"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+maud = "0.27"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
