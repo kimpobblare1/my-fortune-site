@@ -4,4 +4,5 @@ pub mod check;
 pub mod lunar;
 pub mod saju;
 pub mod saju_view;
+pub mod shops;
 pub mod zodiac;

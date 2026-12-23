@@ -23,6 +23,8 @@ pub struct Ctx {
     pub lab: bool,
     /// 번호 조회 페이지를 보여 줄지
     pub check: bool,
+    /// 명당 페이지를 보여 줄지
+    pub stores: bool,
 }
 
 impl Ctx {
@@ -41,7 +43,9 @@ pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
     // 404는 어느 깊이의 주소에서든 열리므로 맨 위부터 적는다
     let up = if h.path == "404.html" { "/".to_string() } else { "../".repeat(h.path.matches('/').count()) };
     let canonical = format!("{BASE}{}", if h.path == "index.html" { "" } else { h.path });
-    let nav = [("index.html", "주간 운세"), ("lotto.html", "띠별 로또"), ("dream/index.html", "꿈해몽"), ("2027/index.html", "2027 신년운세"), ("saju-fortune.html", "내 사주"), ("zodiac.html", "띠 찾기")];
+    let mut nav = vec![("index.html", "주간 운세"), ("lotto.html", "띠별 로또"), ("dream/index.html", "꿈해몽"), ("2027/index.html", "2027 신년운세"), ("saju-fortune.html", "내 사주"), ("zodiac.html", "띠 찾기")];
+    if ctx.stores { nav.insert(2, (crate::stores::PATH, "로또 명당")); }
+    if ctx.check { nav.insert(2, (crate::check_page::PATH, "내 번호 조회")); }
     html! {
         (DOCTYPE)
         html lang="ko" {
@@ -139,6 +143,14 @@ fn leaf_top(d: Date, note: Option<&str>) -> Markup {
 
 fn read_head(title: Markup) -> Markup {
     html! { div.read-head { h2 tabindex="-1" { (title) } button type="button" data-back { "다른 띠 고르기" } } }
+}
+
+/// 로또 도구로 가는 큰 버튼
+fn tools(ctx: &Ctx) -> Markup {
+    html! { @if ctx.stores || ctx.check { nav.tools-nav aria-label="로또 도구" {
+        @if ctx.check { a href=(crate::check_page::PATH) { b { "내 번호 당첨 이력" } span { "내 번호가 지난 회차에서 몇 등이었는지 찾아요" } } }
+        @if ctx.stores { a href=(crate::stores::PATH) { b { "우리 동네 로또 명당" } span { "내 주변에서 1등이 나온 자리를 찾아요" } } }
+    } } }
 }
 
 fn picker() -> Markup {
@@ -259,6 +271,7 @@ pub fn home(ctx: &Ctx, dreams: &[Dream], words: &Weekly) -> Markup {
                 div.teaser data-z=(z.slug) { p { (z.name) "띠" } (balls(sat, i)) }
             }
         }
+        (tools(ctx))
         section.dreams {
             h2 { "꿈해몽, 어젯밤 꿈에 무엇이 나왔나요?" }
             (animals(dreams.iter().take(8), "dream/"))
@@ -369,6 +382,7 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                 (picker())
             }
         }
+        (tools(ctx))
         (lucky(ctx))
         section.sheet {
             @for (i, z) in ZODIAC.iter().enumerate() {
@@ -378,7 +392,7 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                         li { span class={ "ball c" ((p.number - 1) / 10) } { (p.number) } span { (p.why) br; b { (p.element.name()) } } }
                     } }
                     p { (z.name) "띠는 오행으로 " b { (z.element.name()) } "이고, " b { (z.element.mother().name()) } "의 도움을 받아요. 추첨일인 " (day_name(sat)) "은 " b { (day_el.name()) } "의 날이에요." }
-                    @if ctx.check { p { a href=(crate::check_page::link(&lotto::picks(sat, i).iter().map(|p| p.number).collect::<Vec<_>>())) { "이 번호가 지난 회차에서 몇 등이었는지 보기" } } }
+                    @if ctx.check { p { a.go href=(crate::check_page::link(&lotto::picks(sat, i).iter().map(|p| p.number).collect::<Vec<_>>())) { "이 번호, 지난 회차에서는 몇 등?" } } }
                 }
             }
         }

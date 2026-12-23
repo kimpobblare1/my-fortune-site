@@ -16,7 +16,7 @@ pub fn page(ctx: &Ctx) -> Markup {
     let last = ctx.draws.last().map_or(1255, |d| d.no);
     let title = "로또 번호 당첨 이력 조회: 내 번호는 몇 등이었을까? | 운세연구소";
     let desc = format!("로또 번호 여섯 개를 고르면 1회부터 {last}회까지 몇 등에 몇 번 당첨됐을지 바로 찾아 드려요. 번호에 담긴 오행도 함께 볼 수 있어요.");
-    layout(ctx, Head { path: PATH, title, description: &desc, active: "lotto.html" }, html! {
+    layout(ctx, Head { path: PATH, title, description: &desc, active: PATH }, html! {
         section.hero.checker {
             div.ask {
                 h1 { span { "내 로또 번호," } " " span { "몇 등이었을까?" } }

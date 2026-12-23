@@ -16,6 +16,7 @@ mod more;
 mod newyear;
 mod pages;
 mod rss;
+mod stores;
 mod weekly;
 
 
@@ -33,7 +34,7 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: draws::load(Path::new("data/draws.csv"))?, lab: false, check: false };
+    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: draws::load(Path::new("data/draws.csv"))?, lab: false, check: false, stores: false };
     let mut all = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -48,6 +49,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let out = Path::new("dist");
     ctx.lab = all || lab::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str());
     ctx.check = all || check_page::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str());
+    ctx.stores = all || stores::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str());
     if out.exists() { fs::remove_dir_all(out)?; }
     copy_dir(Path::new("static"), out)?;
     let wasm = std::env::var("UNSELAB_WASM").unwrap_or_else(|_| "target/wasm32-unknown-unknown/release/unselab_wasm.wasm".into());
@@ -85,6 +87,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         let new = fs::read_to_string("data/draws.csv")?;
         let body: Vec<&str> = past.lines().skip(1).chain(new.lines().skip(1)).filter(|l| !l.trim().is_empty()).collect();
         fs::write(out.join("assets/draws.csv"), body.join("\n") + "\n")?;
+    }
+    if ctx.stores {
+        let st = stores::load(Path::new("data/stores.tsv"))?;
+        files.push((stores::PATH.to_string(), stores::page(&ctx, &st)));
+        fs::write(out.join("assets/stores.tsv"), &st.table)?;
     }
     if ctx.lab {
         files.push((lab::PATH.to_string(), lab::page(&ctx, &lab::run(Path::new("data/history.csv"))?)));

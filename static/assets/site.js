@@ -196,6 +196,58 @@
     if (asked.length === 6) { set(asked); run(); }
   }
 
+  // 명당 찾기: 지역이나 내 위치로 1등이 나온 자리를 고른다
+  const near = document.getElementById('nearby');
+  if (near) {
+    const box = document.getElementById('shops');
+    const [sido, gu] = [document.getElementById('sido'), document.getElementById('gu')];
+    let table;
+    const say = (text) => {
+      const p = document.createElement('p');
+      p.className = 'error';
+      p.setAttribute('role', 'alert');
+      p.textContent = text;
+      box.replaceChildren(p);
+    };
+    const list = () => (table ??= fetch(document.body.dataset.assets + 'stores.tsv')
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .catch((e) => { table = undefined; throw e; }));
+    const draw = async (head, call) => {
+      try {
+        const [x, t] = await Promise.all([load(), list()]);
+        const bytes = new TextEncoder().encode(head + t);
+        const at = x.data_ptr(bytes.length);
+        new Uint8Array(x.memory.buffer, at, bytes.length).set(bytes);
+        call(x);
+        box.innerHTML = read(x);
+      } catch {
+        say('판매점 목록을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+      }
+      glide(box, () => box.focus({ preventScroll: true }));
+    };
+    const area = () => {
+      const city = sido.selectedOptions[0].text;
+      const name = gu.value === '' ? city : `${city} ${gu.selectedOptions[0].text}`;
+      draw(name + '\n', (x) => x.shops_area(Number(sido.value), gu.value === '' ? -1 : Number(gu.value)));
+    };
+    sido.addEventListener('change', () => {
+      const names = (sido.selectedOptions[0].dataset.gu ?? '').split(',').filter(Boolean);
+      gu.replaceChildren(new Option(`${sido.selectedOptions[0].text} 전체`, ''), ...names.map((n, i) => new Option(n, i)));
+      gu.hidden = names.length < 2;
+      if (sido.value !== '') area();
+    });
+    gu.addEventListener('change', area);
+    near.addEventListener('click', () => {
+      const label = near.textContent;
+      const done = () => { near.disabled = false; near.textContent = label; };
+      const no = () => { done(); say('위치를 알 수 없어요. 휴대폰에서 위치 사용을 허락하거나 지역을 직접 골라 주세요.'); glide(box, () => box.focus({ preventScroll: true })); };
+      if (!navigator.geolocation) { no(); return; }
+      near.disabled = true;
+      near.textContent = '위치를 찾고 있어요';
+      navigator.geolocation.getCurrentPosition((p) => { done(); draw('', (x) => x.shops_near(p.coords.latitude, p.coords.longitude)); }, no, { timeout: 12000, maximumAge: 300000 });
+    });
+  }
+
   // 꿈 장면 찾기
   const q = document.getElementById('q');
   if (q) q.addEventListener('input', () => {
