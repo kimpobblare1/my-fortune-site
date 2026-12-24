@@ -1,0 +1,50 @@
+name: 로또 자료 받기
+
+# 미니앱이 읽는 lotto-data 폴더만 채운다. 사이트 만들기(site.yml)와는 상관없이 돈다.
+on:
+  schedule:
+    # 한국 시각 토요일 20:41, 20:57, 21:17, 21:47, 22:47. 깃허브 예약은 늦게 시작하기도 해서 여러 번 돌린다.
+    - cron: "41 11 * * 6"
+    - cron: "57 11 * * 6"
+    - cron: "17 12 * * 6"
+    - cron: "47 12 * * 6"
+    - cron: "47 13 * * 6"
+    # 매일 새벽 5시 47분: 늦게 올라온 판매점 확인
+    - cron: "47 20 * * *"
+  workflow_dispatch:
+    inputs:
+      round:
+        description: "직접 넣기: 회차 번호6개 보너스 1~5등당첨금 1~5등당첨자수. 비워 두면 자동으로 찾아요"
+        required: false
+      stores:
+        description: "1등 판매점: 자동|이름|주소; 수동|이름|주소"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lotto-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: 받기
+        env:
+          ROUND: ${{ inputs.round }}
+          STORES: ${{ inputs.stores }}
+          WAIT: ${{ github.event_name == 'schedule' && github.event.schedule != '47 20 * * *' && '25' || '0' }}
+        run: |
+          git config user.name "fortune-bot"
+          git config user.email "actions@github.com"
+          for turn in 1 2 3; do
+            python3 lotto-data/update.py --wait "$WAIT"
+            git add lotto-data
+            git diff --cached --quiet && break
+            git commit -qm "로또 자료 추가"
+            for try in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          done
