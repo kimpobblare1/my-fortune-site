@@ -2,8 +2,9 @@
 //!   cargo run -p fetch-draw                               빠진 회차를 찾아 자동으로 받기
 //!   cargo run -p fetch-draw -- 1256 1 2 3 4 5 6 7         직접 적기 (회차, 번호 6개, 보너스)
 //! 자동으로 받지 못하면 파일을 그대로 두고 끝낸다. 틀린 번호를 올리는 것보다 늦는 편이 낫다.
+mod app;
 use serde_json::Value;
-use std::{error::Error, fs, io::Write, process::Command, time::{SystemTime, UNIX_EPOCH}};
+use std::{error::Error, fs, io::Write, path::Path, process::Command, time::{SystemTime, UNIX_EPOCH}};
 use unselab::calendar::Date;
 
 const FILE: &str = "data/draws.csv";
@@ -34,10 +35,11 @@ fn get(url: &str) -> Option<Value> {
     serde_json::from_slice(&r.stdout).ok()
 }
 
+pub const MIRROR: &str = "https://raw.githubusercontent.com/smok95/lotto/main";
 /// 동행복권 결과를 옮겨 두는 공개 저장소.
 /// 동행복권 사이트는 약관 제12조에서 규칙적인 호출을 막고 있어 직접 부르지 않는다.
 fn mirror(no: i64) -> Option<Balls> {
-    let v = get(&format!("https://raw.githubusercontent.com/smok95/lotto/main/results/{no}.json"))?;
+    let v = get(&format!("{MIRROR}/results/{no}.json"))?;
     if num(&v["draw_no"])? as i64 != no || !v["date"].as_str()?.starts_with(&draw_date(no).iso()) { return None; }
     let mut b = v["numbers"].as_array()?.iter().map(num).collect::<Option<Vec<_>>>()?;
     b.push(num(&v["bonus_no"])?);
@@ -74,6 +76,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         writeln!(f, "{no},{},{}", draw_date(no).iso(), nums.join(","))?;
         println!("{no}회 추가: {}", nums.join(", "));
     }
+    // 앱 자료를 받지 못해도 사이트는 그대로 만들 수 있어야 한다
+    if let Err(e) = app::update(Path::new("data/app"), last_done()) { eprintln!("앱 자료를 갱신하지 못했어요: {e}"); }
     Ok(())
 }
 

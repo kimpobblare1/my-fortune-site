@@ -50,10 +50,11 @@ jobs:
         run: |
           read -ra numbers <<< "$DRAW"
           cargo run --release -p fetch-draw -- "${numbers[@]}"
-          if ! git diff --quiet data/draws.csv; then
+          git add data/draws.csv data/app
+          if ! git diff --cached --quiet; then
             git config user.name "fortune-bot"
             git config user.email "actions@github.com"
-            git commit -m "당첨번호 추가" data/draws.csv
+            git commit -m "당첨번호 추가"
             git pull --rebase
             git push
           fi

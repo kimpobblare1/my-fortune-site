@@ -86,6 +86,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         let body: Vec<&str> = past.lines().skip(1).chain(new.lines().skip(1)).filter(|l| !l.trim().is_empty()).collect();
         fs::write(out.join("assets/draws.csv"), body.join("\n") + "\n")?;
     }
+    // 미니앱이 읽는 회차별 당첨금과 판매점
+    copy_dir(Path::new("data/app"), &out.join("app"))?;
     if ctx.lab {
         files.push((lab::PATH.to_string(), lab::page(&ctx, &lab::run(Path::new("data/history.csv"))?)));
     }
