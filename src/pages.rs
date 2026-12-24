@@ -37,6 +37,11 @@ impl Ctx {
 
 pub struct Head<'a> { pub path: &'a str, pub title: &'a str, pub description: &'a str, pub active: &'a str }
 
+/// 링크를 공유할 때 나오는 그림. 그림을 바꿀 때는 파일 이름도 바꿔야 메신저가 새로 읽어 간다.
+fn thumbnail(path: &str) -> &'static str {
+    if path.starts_with("dream/") { "og-dream.png" } else if path.starts_with("lotto") || path.starts_with("lab/") { "og-lotto.png" } else { "og-home.png" }
+}
+
 pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
     // 404는 어느 깊이의 주소에서든 열리므로 맨 위부터 적는다
     let up = if h.path == "404.html" { "/".to_string() } else { "../".repeat(h.path.matches('/').count()) };
@@ -65,13 +70,18 @@ pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
                 meta property="og:description" content=(h.description);
                 meta property="og:url" content=(canonical);
                 meta property="og:site_name" content="운세연구소";
-                meta property="og:image" content={ (BASE) "assets/og.png" };
+                meta property="og:image" content={ (BASE) "assets/" (thumbnail(h.path)) };
+                meta property="og:image:width" content="1200";
+                meta property="og:image:height" content="630";
                 meta name="twitter:card" content="summary_large_image";
                 @if h.path == "index.html" {
                     script type="application/ld+json" { (PreEscaped(format!(r#"{{"@context":"https://schema.org","@type":"WebSite","name":"운세연구소","url":"{BASE}"}}"#))) }
                 }
                 link rel="alternate" type="application/rss+xml" title="운세연구소 새 글" href={ (up) "rss.xml" };
+                link rel="icon" href={ (up) "favicon.ico" } sizes="32x32";
                 link rel="icon" type="image/svg+xml" href={ (up) "favicon.svg" };
+                link rel="icon" type="image/png" sizes="192x192" href={ (up) "favicon-192.png" };
+                link rel="apple-touch-icon" href={ (up) "apple-touch-icon.png" };
                 link rel="preload" href={ (up) "assets/hahmlet-800.woff2" } as="font" type="font/woff2" crossorigin;
                 link rel="stylesheet" href={ (up) "assets/site.css" };
                 script { (PreEscaped("document.documentElement.classList.add('js')")) }
