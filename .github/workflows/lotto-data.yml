@@ -44,6 +44,7 @@ jobs:
           git config user.email "actions@github.com"
           for turn in 1 2 3; do
             python3 lotto-data/update.py --wait "$WAIT"
+            python3 lotto-data/wins.py
             git add lotto-data
             git diff --cached --quiet && break
             git commit -qm "로또 자료 추가"
