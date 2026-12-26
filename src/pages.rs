@@ -19,6 +19,8 @@ pub struct Ctx {
     pub preview: bool,
     /// 추첨이 끝난 회차
     pub draws: Vec<Draw>,
+    /// 결과가 나온 마지막 회차
+    pub last_draw: usize,
     /// 로또 실험 글을 보여 줄지
     pub lab: bool,
     /// 번호 조회 페이지를 보여 줄지
@@ -43,6 +45,8 @@ fn stamp(b: &[u8]) -> u32 {
     while i < b.len() { h = (h ^ b[i] as u32).wrapping_mul(0x0100_0193); i += 1; }
     h
 }
+/// 사이트를 만든 시각(분). 당첨번호와 계산기 파일을 예전 것으로 쓰지 않게 주소 뒤에 붙인다.
+static BUILT: std::sync::LazyLock<u64> = std::sync::LazyLock::new(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 60));
 static CSS_V: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| format!("{:08x}", stamp(include_bytes!("../static/assets/site.css"))));
 static JS_V: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| format!("{:08x}", stamp(include_bytes!("../static/assets/site.js"))));
 
@@ -56,7 +60,8 @@ pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
     let up = if h.path == "404.html" { "/".to_string() } else { "../".repeat(h.path.matches('/').count()) };
     let canonical = format!("{BASE}{}", if h.path == "index.html" { "" } else { h.path });
     let mut nav = vec![("index.html", "주간 운세"), ("lotto.html", "띠별 로또"), ("dream/index.html", "꿈해몽"), ("2027/index.html", "2027 신년운세"), ("saju-fortune.html", "내 사주"), ("zodiac.html", "띠 찾기")];
-    if ctx.check { nav.insert(2, (crate::check_page::PATH, "내 번호 조회")); }
+    nav.insert(2, (crate::rounds_page::PATH, "당첨번호"));
+    if ctx.check { nav.insert(3, (crate::check_page::PATH, "내 번호 조회")); }
     html! {
         (DOCTYPE)
         html lang="ko" {
@@ -95,7 +100,7 @@ pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
                 link rel="stylesheet" href={ (up) "assets/site.css?v=" (*CSS_V) };
                 script { (PreEscaped("document.documentElement.classList.add('js')")) }
             }
-            body data-assets={ (up) "assets/" } {
+            body data-assets={ (up) "assets/" } data-v=(*BUILT) {
                 a.skip href="#main" { "본문으로 바로가기" }
                 header.top {
                     a.logo href={ (up) "index.html" } { "운세연구소" }
@@ -164,6 +169,7 @@ fn read_head(title: Markup) -> Markup {
 /// 로또 도구로 가는 큰 버튼
 fn tools(ctx: &Ctx) -> Markup {
     html! { nav.tools-nav aria-label="로또 도구" {
+        a href=(crate::rounds_page::PATH) { b { "역대 당첨번호" } span { "회차마다 띠별 번호가 몇 개 맞았는지 봐요" } }
         @if ctx.check { a href=(crate::check_page::PATH) { b { "내 번호 역대 당첨 확인" } span { "1회부터 지금까지 당첨된 적이 있는지 찾아요" } } }
         a href=(crate::app_page::PATH) { b { "앱인토스에서 번호 보기" } span { "띠별 로또 번호를 토스 앱에서 쉽게 확인해요" } }
     } }
@@ -393,7 +399,7 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                 h1 { span { (draw) "회" } " " span { "띠별 로또 번호" } }
                 @if let Some(d) = result {
                     @let (top, who) = best(d);
-                    div.win { h2 { (draw) "회 당첨번호" } (result_balls(d)) p { @if top == 0 { "이번 주는 맞은 띠가 없어요." } @else { "가장 많이 맞힌 띠는 " (who) "띠, " (top) "개예요." } } }
+                    div.win { h2 { (draw) "회 당첨번호" } (result_balls(d)) p { @if top == 0 { "이번 주는 맞은 띠가 없어요." } @else { "가장 많이 맞힌 띠는 " (who) "띠, " (top) "개예요." } } p { a.go href=(crate::rounds_page::PATH) { "띠별 결과 모두 보기" } } }
                 }
                 p { "띠를 고르면 이번 주 로또운세 번호 여섯 개와 고른 이유가 나와요." }
                 (picker())
@@ -449,6 +455,7 @@ pub fn lotto_page(ctx: &Ctx) -> Markup {
                         li { b { (d.no) "회" } (result_balls(d)) p { @if top == 0 { "맞은 띠가 없었어요" } @else { (who) "띠 " (top) "개" } } }
                     } }
                 }
+                p { a href=(crate::rounds_page::PATH) { "역대 당첨번호와 띠별 결과 모두 보기" } }
                 @if ctx.lab { p { "지난 1,255회에 모두 맞춰 보면 어떨까요? " a href=(crate::lab::PATH) { "띠별 번호로 1회부터 샀다면" } } }
                 p.small { "어떤 번호를 고르든 1등 확률은 8,145,060분의 1로 같아요. 만 19세 미만은 복권을 살 수 없어요. 복권이 부담이 된다면 도박문제 상담전화 1336에서 도움을 받을 수 있어요." }
             }

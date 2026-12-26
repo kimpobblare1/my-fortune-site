@@ -13,7 +13,7 @@ pub fn link(n: &[u32]) -> String { format!("{PATH}#n={}", dashed(n)) }
 
 pub fn page(ctx: &Ctx) -> Markup {
     let sat = ctx.saturday();
-    let last = ctx.draws.last().map_or(1255, |d| d.no);
+    let last = ctx.last_draw;
     let title = "로또 번호 당첨 이력 조회: 내 번호는 몇 등이었을까? | 운세연구소";
     let desc = format!("로또 번호 여섯 개를 고르면 1회부터 {last}회까지 몇 등에 몇 번 당첨됐을지 바로 찾아 드려요. 번호에 담긴 오행도 함께 볼 수 있어요.");
     layout(ctx, Head { path: PATH, title, description: &desc, active: PATH }, html! {

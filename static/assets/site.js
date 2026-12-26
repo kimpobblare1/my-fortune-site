@@ -100,7 +100,7 @@
 
   // Rust(WebAssembly) 계산기는 필요할 때 한 번만 받는다
   let engine;
-  const load = () => (engine ??= fetch(document.body.dataset.assets + 'saju.wasm')
+  const load = () => (engine ??= fetch(document.body.dataset.assets + 'saju.wasm?v=' + document.body.dataset.v)
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
     .then((b) => WebAssembly.instantiate(b))
     .then((m) => m.instance.exports)
@@ -143,6 +143,65 @@
     });
   }
 
+  // 지난 회차 자료를 받아 계산기에 넣어 둔다. 한 번만 받는다
+  let draws;
+  const withDraws = async () => {
+    draws ??= fetch(document.body.dataset.assets + 'draws.csv?v=' + document.body.dataset.v)
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .catch((e) => { draws = undefined; throw e; });
+    const [x, d] = await Promise.all([load(), draws]);
+    const at = x.data_ptr(d.byteLength);
+    new Uint8Array(x.memory.buffer, at, d.byteLength).set(new Uint8Array(d));
+    return x;
+  };
+
+  // 역대 당첨번호: 회차를 골라 본다
+  const round = document.getElementById('round');
+  if (round) {
+    const last = Number(round.dataset.last);
+    const [older, newer, more, no] = ['older', 'newer', 'more', 'no'].map((i) => document.getElementById(i));
+    let now = last;
+    const failed = '<p class="error" role="alert">당첨번호를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.</p>';
+    const open = async (n, move) => {
+      try {
+        const x = await withDraws();
+        x.draw_round(n);
+        round.innerHTML = read(x);
+        if (n >= 1 && n <= last) now = n;
+      } catch { round.innerHTML = failed; }
+      older.disabled = now <= 1;
+      newer.disabled = now >= last;
+      if (move) glide(round, () => round.focus({ preventScroll: true }));
+    };
+    all('.tools[hidden]').forEach((t) => { t.hidden = false; });
+    newer.disabled = true;
+    older.addEventListener('click', () => open(now - 1, true));
+    newer.addEventListener('click', () => open(now + 1, true));
+    document.getElementById('find').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const n = Number(no.value.replace(/\D/g, ''));
+      if (n) open(n, true); else no.focus();
+    });
+    document.getElementById('list').addEventListener('click', (ev) => {
+      const a = ev.target.closest('a');
+      if (!a) return;
+      ev.preventDefault();
+      open(Number(a.hash.slice(1)), true);
+    });
+    more.addEventListener('click', async () => {
+      try {
+        const x = await withDraws();
+        const from = Number(more.dataset.before);
+        x.draw_rounds(from, 20);
+        document.getElementById('list').insertAdjacentHTML('beforeend', read(x));
+        more.dataset.before = from - 20;
+        more.hidden = from - 20 <= 1;
+      } catch { more.textContent = '불러오지 못했어요. 다시 누르기'; }
+    });
+    const asked = Number(location.hash.slice(1));
+    if (asked) open(asked, true);
+  }
+
   // 번호 조회: 공을 여섯 개 고르면 지난 회차와 맞춰 본다
   const grid = document.querySelector('.pick45');
   if (grid) {
@@ -151,7 +210,6 @@
     const said = document.getElementById('count');
     const cells = all('button', grid);
     let mine = [];
-    let data;
     const show = () => {
       cells.forEach((c) => {
         const on = mine.includes(Number(c.value));
@@ -162,14 +220,9 @@
       go.disabled = mine.length !== 6;
     };
     const set = (n) => { mine = [...n]; box.replaceChildren(); show(); };
-    const past = () => (data ??= fetch(document.body.dataset.assets + 'draws.csv')
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .catch((e) => { data = undefined; throw e; }));
     const run = async () => {
       try {
-        const [x, d] = await Promise.all([load(), past()]);
-        const at = x.data_ptr(d.byteLength);
-        new Uint8Array(x.memory.buffer, at, d.byteLength).set(new Uint8Array(d));
+        const x = await withDraws();
         x.check(...mine);
         box.innerHTML = read(x);
       } catch {

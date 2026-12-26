@@ -4,18 +4,18 @@
 //!   cargo run --release -- --all              아직 공개 전인 해몽까지 모두 생성
 //!   cargo run --release -- --preview          광고 없이, 검색 제외로 생성
 
-use unselab::{calendar, lunar, saju, zodiac};
+use unselab::{calendar, lotto, lunar, saju, zodiac};
 
 mod draws;
 mod app_page;
 mod check_page;
 mod dream;
 mod lab;
-mod lotto;
 mod luck;
 mod more;
 mod newyear;
 mod pages;
+mod rounds_page;
 mod rss;
 mod weekly;
 
@@ -34,7 +34,7 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: draws::load(Path::new("data/draws.csv"))?, lab: false, check: false };
+    let mut ctx = pages::Ctx { today: Date::today_kst(), preview: false, draws: Vec::new(), lab: false, check: false, last_draw: 0 };
     let mut all = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -47,6 +47,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let out = Path::new("dist");
+    let mut past = draws::load(Path::new("lotto-data/results"), ctx.today)?;
+    let table: String = past.iter().map(draws::Draw::line).collect();
+    past.retain(|d| d.no >= draws::START);
+    ctx.draws = past;
+    ctx.last_draw = table.lines().count();
     ctx.lab = all || lab::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str());
     ctx.check = all || check_page::OPEN.is_some_and(|d| d <= ctx.today.iso().as_str());
     if out.exists() { fs::remove_dir_all(out)?; }
@@ -82,12 +87,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.push((app_page::PATH.to_string(), app_page::page(&ctx)));
     if ctx.check {
         files.push((check_page::PATH.to_string(), check_page::page(&ctx)));
-        // 지난 회차와 새로 받은 회차를 한 파일로 이어 브라우저가 읽게 한다
-        let past = fs::read_to_string("data/history.csv")?;
-        let new = fs::read_to_string("data/draws.csv")?;
-        let body: Vec<&str> = past.lines().skip(1).chain(new.lines().skip(1)).filter(|l| !l.trim().is_empty()).collect();
-        fs::write(out.join("assets/draws.csv"), body.join("\n") + "\n")?;
     }
+    files.push((rounds_page::PATH.to_string(), rounds_page::page(&ctx, &table)));
+    fs::write(out.join("assets/draws.csv"), &table)?;
     if ctx.lab {
         files.push((lab::PATH.to_string(), lab::page(&ctx, &lab::run(Path::new("data/history.csv"))?)));
     }
@@ -99,6 +101,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         // 바뀐 날을 확실히 아는 페이지에만 적는다
         let changed = match path.as_str() {
             "index.html" | "lotto.html" => Some(ctx.today.monday().iso()),
+            rounds_page::PATH => ctx.draws.last().map(|d| d.date.iso()),
             "dream/index.html" => dreams.first().map(|d| d.date.clone()),
             _ => dreams.iter().find(|d| *path == format!("dream/{}.html", d.slug)).map(|d| d.date.clone()),
         };

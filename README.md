@@ -13,7 +13,7 @@
 | 토요일 추첨 뒤 | 당첨번호를 받아 띠별 적중 기록을 갱신해요 |
 | 파일을 고쳐 올릴 때 | 계산 검사를 통과하면 바로 반영해요 |
 
-당첨번호를 자동으로 받지 못하면 깃허브의 **Actions → 사이트 만들기 → Run workflow**에서 `1256 1 2 3 4 5 6 7`처럼 회차, 번호 6개, 보너스를 띄어쓰기로 넣으면 돼요.
+당첨번호는 `lotto-data`에 들어오고, 들어오는 즉시 사이트가 다시 만들어져요. 자동으로 받지 못하면 깃허브의 **Actions → 로또 자료 받기 → Run workflow**에서 직접 넣을 수 있어요.
 
 ## 내용 고치기
 
@@ -25,7 +25,8 @@
 | `content/personality/` | 띠별 성격 |
 | `content/guides/` | 사주 익히기 글 |
 | `content/zodiac/` | 열두 띠 그림 |
-| `data/draws.csv` | 당첨번호. 여기 있는 회차만 적중 기록에 나와요 |
+| `lotto-data/results/` | 1회부터의 당첨번호와 당첨금. 1256회부터 적중 기록에 나와요 |
+| `src/rounds.rs`, `src/rounds_page.rs` | 역대 당첨번호 페이지 |
 | `src/lab.rs`, `data/history.csv` | 로또 1,255회 실험 글. `OPEN`에 날짜를 적으면 공개 |
 | `src/check.rs`, `src/check_page.rs` | 로또 번호 당첨 이력 조회. `OPEN`에 날짜를 적으면 공개 |
 | `src/more.rs` | 소개, 문의, 개인정보처리방침 |
@@ -42,7 +43,7 @@
 
 ## 계산 코드
 
-`src/calendar.rs` 일진, `src/lunar.rs` 한국 음력, `src/saju.rs` 사주, `src/zodiac.rs` 띠 관계, `src/lotto.rs` 로또 번호, `src/luck.rs` 운 순위, `wasm/` 브라우저 계산기, `fetch-draw/` 당첨번호 받기
+`src/calendar.rs` 일진, `src/lunar.rs` 한국 음력, `src/saju.rs` 사주, `src/zodiac.rs` 띠 관계, `src/lotto.rs` 로또 번호, `src/luck.rs` 운 순위, `wasm/` 브라우저 계산기
 
 글꼴: Hahmlet (SIL Open Font License 1.1)
 

@@ -335,3 +335,17 @@ figure{margin:24px 0 0}figcaption b{display:block;font-size:19px}figcaption span
 .app-banner{padding:28px var(--gut) 0}.app-banner a{display:block;max-width:1200px;margin:0 auto}.app-banner img{display:block;width:100%;height:auto}.app-banner .on-pc{display:none}.app-banner a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 @media(min-width:821px) and (hover:hover) and (pointer:fine){.app-banner .on-pc{display:grid;grid-template-columns:minmax(0,1fr) 190px;align-items:center;max-width:1200px;margin:0 auto;background:#ffd83d}.app-banner .scan{padding:16px 20px 12px 0;text-align:center}.app-banner .scan img{width:150px;height:150px;margin:0 auto}.scan p{margin:6px 0 0;font-size:15px;line-height:1.3;font-weight:700;white-space:nowrap;color:var(--ink)}.app-banner .on-phone{display:none}}
 @media(max-width:640px){.app-banner{padding-top:18px}}
+
+/* 역대 당첨번호 */
+.find label{display:block;margin:0 0 10px;font-weight:700}.find div{display:flex;gap:10px}
+.find input{flex:1;min-width:0;height:56px;padding:0 16px;border:2px solid var(--ink);background:#fff;font:700 22px/1 var(--body);color:var(--ink)}
+.find button{flex:none;min-height:56px;padding:0 22px;border:0;background:var(--ink);color:#fff;font:700 18px/1.2 var(--body);cursor:pointer}.find .small{margin:10px 0 0;font-weight:400}
+.round h3{font:800 24px/1.35 var(--display);margin-top:36px}.round .when-drawn{margin-top:4px;color:var(--soft)}.round .ranks td{font-variant-numeric:tabular-nums}
+.by-zodiac{width:100%;margin-top:14px}.by-zodiac .count{white-space:nowrap;text-align:right}.by-zodiac .balls{margin:6px 0}
+.past .tools button:disabled{color:#767f8c;border-color:#dde2e8;cursor:default}
+.rounds>li>div b{display:block}.rounds>li>div span{color:var(--soft);font-size:15px}.rounds>li{grid-template-columns:104px 1fr!important}.rounds .balls{margin:0}
+@media(max-width:480px){.rounds>li{grid-template-columns:1fr!important}.rounds>li>div b{display:inline;margin-right:8px}}
+.record .balls .plus{width:auto}
+.by-zodiac{display:table!important}.by-zodiac thead{display:table-header-group!important}.by-zodiac tbody{display:table-row-group!important}.by-zodiac tr{display:table-row!important}.by-zodiac th[scope=row]{width:92px;white-space:nowrap}.by-zodiac+.small{margin-top:14px}
+@media(max-width:480px){.round>.balls{gap:5px;flex-wrap:nowrap}.round>#round>.balls{gap:4px;flex-wrap:nowrap}#round>.balls li{width:40px;height:40px;flex:none}#round>.balls .plus{width:auto}.by-zodiac th[scope=row]{width:auto}}
+@media(max-width:340px){#round>.balls li{width:34px;height:34px;font-size:16px}#round .ranks th,#round .ranks td{padding-inline:3px;font-size:15px}.by-zodiac .balls li{width:27px!important;height:27px!important;font-size:14px}}

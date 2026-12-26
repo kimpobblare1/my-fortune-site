@@ -4,15 +4,16 @@ use maud::{html, Markup};
 
 pub type Six = [u32; 6];
 
-struct Row<'a> { no: usize, date: &'a str, nums: [u32; 6], bonus: u32, prizes: Option<[i64; 5]> }
+pub struct Row<'a> { pub no: usize, pub date: &'a str, pub nums: [u32; 6], pub bonus: u32, pub prizes: Option<[i64; 5]>, pub winners: Option<[i64; 5]> }
 
-/// 회차,날짜,번호1~6,보너스[,1등~5등 당첨금]
-fn row(line: &str) -> Option<Row<'_>> {
+/// 회차,날짜,번호1~6,보너스[,1등~5등 당첨금[,1등~5등 당첨자 수]]
+pub fn row(line: &str) -> Option<Row<'_>> {
     let f: Vec<&str> = line.trim().split(',').collect();
     let mut nums = [0; 6];
     for (n, s) in nums.iter_mut().zip(f.get(2..8)?) { *n = s.parse().ok()?; }
-    let prizes = f.get(9..14).and_then(|p| p.iter().map(|x| x.parse().ok()).collect::<Option<Vec<i64>>>()?.try_into().ok());
-    Some(Row { no: f[0].parse().ok()?, date: f[1], nums, bonus: f[8].parse().ok()?, prizes })
+    let five = |r| f.get(r).and_then(|p: &[&str]| p.iter().map(|x| x.parse().ok()).collect::<Option<Vec<i64>>>()?.try_into().ok());
+    let (prizes, winners) = (five(9..14), five(14..19));
+    Some(Row { no: f[0].parse().ok()?, date: f[1], nums, bonus: f[8].parse().ok()?, prizes, winners })
 }
 
 pub fn place(hits: usize, bonus: bool) -> Option<usize> {
@@ -45,7 +46,7 @@ pub fn element(n: u32) -> Element {
     match n % 5 { 1 => Element::Water, 2 => Element::Fire, 3 => Element::Wood, 4 => Element::Metal, _ => Element::Earth }
 }
 
-fn balls(nums: &[u32], mine: Option<&Six>, bonus: Option<u32>) -> Markup {
+pub fn balls(nums: &[u32], mine: Option<&Six>, bonus: Option<u32>) -> Markup {
     let hit = |n: &u32| mine.is_some_and(|m| m.contains(n));
     html! { ol.balls {
         @for n in nums { li class={ "c" ((n - 1) / 10) @if hit(n) { " hit" } } { (n) @if hit(n) { span.vh { " 맞음" } } } }
@@ -53,7 +54,7 @@ fn balls(nums: &[u32], mine: Option<&Six>, bonus: Option<u32>) -> Markup {
     } }
 }
 
-fn day(iso: &str) -> String {
+pub fn day(iso: &str) -> String {
     let mut p = iso.split('-').map(|x| x.trim_start_matches('0'));
     format!("{}년 {}월 {}일", p.next().unwrap_or(""), p.next().unwrap_or(""), p.next().unwrap_or(""))
 }

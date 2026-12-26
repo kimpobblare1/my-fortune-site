@@ -1,6 +1,6 @@
 name: 로또 자료 받기
 
-# 미니앱이 읽는 lotto-data 폴더만 채운다. 사이트 만들기(site.yml)와는 상관없이 돈다.
+# lotto-data 폴더를 채운다. 미니앱과 사이트가 함께 읽는다. 새 자료가 들어오면 곧바로 사이트 만들기(site.yml)를 부른다.
 on:
   schedule:
     # 깃허브 예약은 토요일 저녁에 몇 시간씩 늦게 시작한다. 그래서 낮부터 여러 번 걸어 두고,
@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: lotto-data
@@ -36,7 +37,8 @@ jobs:
         env:
           ROUND: ${{ inputs.round }}
           STORES: ${{ inputs.stores }}
-          WAIT: ${{ github.event_name == 'schedule' && github.event.schedule != '47 20 * * *' && '25' || '0' }}
+          GH_TOKEN: ${{ github.token }}
+          WAIT: ${{ github.event_name == 'schedule' && github.event.schedule != '47 20 * * *' && '40' || '0' }}
         run: |
           git config user.name "fortune-bot"
           git config user.email "actions@github.com"
@@ -46,4 +48,6 @@ jobs:
             git diff --cached --quiet && break
             git commit -qm "로또 자료 추가"
             for try in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+            # 봇이 올린 변경은 다른 작업을 저절로 부르지 못해서 직접 부른다
+            gh workflow run site.yml --ref main
           done

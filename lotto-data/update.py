@@ -7,14 +7,14 @@
                                               직접 적기
 
 동행복권 사이트는 약관 제12조에서 규칙적인 호출을 막고 있어 직접 부르지 않는다.
-공개 자료 두 곳(SOURCE, SECOND)을 차례로 보고 먼저 올라온 쪽을 쓴다. 번호와 당첨금을 먼저 저장하고, 판매점은 올라오는 대로 따로 채운다.
+공개 자료 두 곳(SOURCE, SECOND)을 보고 먼저 올라온 쪽을 쓴다. 번호와 당첨금을 먼저 저장하고, 판매점은 올라오는 대로 따로 채운다.
 온전히 확인된 자료만 저장한다. 틀린 자료보다 늦는 편이 낫다.
 """
 import datetime as dt, json, os, pathlib, re, sys, time, urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 SOURCE = "https://raw.githubusercontent.com/smok95/lotto/main"
-SECOND = "https://raw.githubusercontent.com/visionary153/lotto-api/main"  # 이용 정책상 자유롭게 쓸 수 있고, 잦은 호출은 삼가야 한다
+SECOND = "https://raw.githubusercontent.com/visionary153/lotto-api/main"  # 추첨일 저녁 8시 50분쯤 올라온다. 이용 정책상 자유롭게 쓸 수 있고, 잦은 호출은 삼가야 한다
 FIRST = dt.date(2002, 12, 7)
 KST = dt.timezone(dt.timedelta(hours=9))
 RETRY_WEEKS = 8  # 판매점이 덜 올라온 회차를 다시 찾아보는 기간
@@ -36,11 +36,16 @@ def get(path, base=SOURCE):
 
 
 def fetch_round(no):
-    if r := clean_round(get(f"results/{no}.json"), no): return r
+    """빨리 올라오는 SECOND를 먼저 본다. 두 곳에 다 있는데 번호가 다르면 믿지 않고 기다린다"""
+    slow = clean_round(get(f"results/{no}.json"), no)
     try:
         v = get(f"results/{no}.json", SECOND)
-        return clean_round({"draw_no": v["round"], "date": v["date"], "numbers": v["numbers"], "bonus_no": v["bonus"], "divisions": sorted(v["ranks"], key=lambda d: d["rank"])}, no)
-    except (KeyError, TypeError): return None
+        fast = clean_round({"draw_no": v["round"], "date": v["date"], "numbers": v["numbers"], "bonus_no": v["bonus"], "divisions": sorted(v["ranks"], key=lambda d: d["rank"])}, no)
+    except (KeyError, TypeError): fast = None
+    if fast and slow and any(fast[k] != slow[k] for k in ("numbers", "bonus_no")):
+        print(f"{no}회: 두 자료의 번호가 달라요")
+        return None
+    return fast or slow
 
 
 def fetch_stores(no, first):
@@ -135,4 +140,4 @@ if __name__ == "__main__":
         before = set(HERE.glob("*/*.json"))
         while not update() and time.time() < end:
             if set(HERE.glob("*/*.json")) != before: break  # 받은 것부터 올리고, 나머지는 다음 실행에서 받는다
-            time.sleep(60)
+            time.sleep(120)

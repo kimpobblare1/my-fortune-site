@@ -36,6 +36,20 @@ pub extern "C" fn check(a: u32, b: u32, c: u32, d: u32, e: u32, f: u32) {
     OUT.with(|o| *o.borrow_mut() = page.into_string());
 }
 
+/// 한 회차의 당첨번호와 띠별 적중 개수
+#[no_mangle]
+pub extern "C" fn draw_round(no: usize) {
+    let page = DATA.with(|t| unselab::rounds::find(&String::from_utf8_lossy(&t.borrow()), no));
+    OUT.with(|o| *o.borrow_mut() = page.into_string());
+}
+
+/// `before`보다 앞선 회차 목록
+#[no_mangle]
+pub extern "C" fn draw_rounds(before: usize, count: usize) {
+    let page = DATA.with(|t| unselab::rounds::before(&String::from_utf8_lossy(&t.borrow()), before, count));
+    OUT.with(|o| *o.borrow_mut() = page.into_string());
+}
+
 #[no_mangle]
 pub extern "C" fn result_ptr() -> *const u8 { OUT.with(|o| o.borrow().as_ptr()) }
 

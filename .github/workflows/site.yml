@@ -7,17 +7,13 @@ on:
     - cron: "7 15 * * *"
     - cron: "37 18 * * *"
     - cron: "7 21 * * *"
-    # 토요일 추첨이 끝난 뒤 21시 17분, 22시 47분
+    # 토요일 밤 21시 17분, 22시 47분. 당첨번호는 lotto-data.yml이 받는 즉시 사이트를 다시 만들고, 이것은 만약을 위한 예비다.
     - cron: "17 12 * * 6"
     - cron: "47 13 * * 6"
   workflow_dispatch:
-    inputs:
-      draw:
-        description: "당첨번호 직접 넣기 (회차 번호6개 보너스). 예: 1256 1 2 3 4 5 6 7. 비워 두면 자동으로 찾아요"
-        required: false
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -42,21 +38,6 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           cargo test --workspace
-
-      - name: 당첨번호 받기
-        if: github.ref == 'refs/heads/main'
-        env:
-          DRAW: ${{ inputs.draw }}
-        run: |
-          read -ra numbers <<< "$DRAW"
-          cargo run --release -p fetch-draw -- "${numbers[@]}"
-          if ! git diff --quiet data/draws.csv; then
-            git config user.name "fortune-bot"
-            git config user.email "actions@github.com"
-            git commit -m "당첨번호 추가" data/draws.csv
-            git pull --rebase
-            git push
-          fi
 
       - name: 사이트 생성
         run: |
