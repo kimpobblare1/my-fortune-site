@@ -212,6 +212,7 @@ pub fn home(ctx: &Ctx, dreams: &[Dream], words: &Weekly) -> Markup {
                 p.small { "1월이나 2월에 태어났거나 음력 생일만 안다면 " a href="zodiac.html" { "내 띠 찾기" } "에서 확인하세요." }
             }
         }
+        (crate::app_page::banner())
         section.sheet #reading {
             @for (i, z) in ZODIAC.iter().enumerate() {
                 article.read #(z.slug) data-z=(z.slug) {
