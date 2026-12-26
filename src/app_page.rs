@@ -5,14 +5,16 @@ use maud::{html, Markup, PreEscaped};
 
 pub const PATH: &str = "lotto-app.html";
 pub const DATE: &str = "2026-12-26";
-/// static/assets/app-qr.svg에도 같은 주소가 들어 있다. 바꿀 때는 QR도 다시 만든다.
+/// static/assets/app-qr.svg와 app-qr-small.svg에도 같은 주소가 들어 있다. 바꿀 때는 QR도 다시 만든다.
 const APP: &str = "https://tossminiapp.com/d/unselab-lucky/launch?referrer=appsintoss.common_module_share";
 
-/// 첫 화면 가로 배너. QR이 필요한 PC에서는 안내 글로, 휴대폰에서는 앱으로 바로 보낸다.
+/// 첫 화면 가로 배너. QR이 필요한 PC에서는 옆에 QR을 붙이고 안내 글로, 휴대폰에서는 앱으로 바로 보낸다.
 pub fn banner() -> Markup {
     let alt = "띠별 로또번호 추천, 만약 이 번호로 계속 찍었다면? 토스에서 확인하기";
     html! { aside.app-banner aria-label="앱인토스 띠별 로또번호 추천" {
-        a.on-pc href=(PATH) { img src="assets/app-banner-pc.png" width="1200" height="200" loading="lazy" alt=(alt); }
+        div.on-pc { a href=(PATH) { img src="assets/app-banner-pc.png" width="1200" height="200" loading="lazy" alt=(alt); }
+            div.scan { img src="assets/app-qr-small.svg" width="150" height="150" loading="lazy" alt="앱인토스 띠별 로또번호 추천을 여는 QR 코드"; p { "카메라로 비춰 보세요" } }
+        }
         a.on-phone href=(APP) target="_blank" rel="noopener" { picture {
             source media="(min-width:641px)" srcset="assets/app-banner-pc.png" width="1200" height="200";
             img src="assets/app-banner-mobile.png" width="640" height="200" loading="lazy" alt=(alt);
