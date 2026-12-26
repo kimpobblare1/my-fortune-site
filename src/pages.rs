@@ -37,6 +37,15 @@ impl Ctx {
 
 pub struct Head<'a> { pub path: &'a str, pub title: &'a str, pub description: &'a str, pub active: &'a str }
 
+/// 파일 내용이 바뀌면 값도 바뀐다. 주소 뒤에 붙여서, 브라우저가 예전에 받아 둔 디자인을 새 페이지에 쓰지 않게 한다.
+fn stamp(b: &[u8]) -> u32 {
+    let (mut h, mut i) = (0x811c_9dc5u32, 0);
+    while i < b.len() { h = (h ^ b[i] as u32).wrapping_mul(0x0100_0193); i += 1; }
+    h
+}
+static CSS_V: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| format!("{:08x}", stamp(include_bytes!("../static/assets/site.css"))));
+static JS_V: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| format!("{:08x}", stamp(include_bytes!("../static/assets/site.js"))));
+
 /// 링크를 공유할 때 나오는 그림. 그림을 바꿀 때는 파일 이름도 바꿔야 메신저가 새로 읽어 간다.
 fn thumbnail(path: &str) -> &'static str {
     if path.starts_with("dream/") { "og-dream.png" } else if path.starts_with("lotto") || path.starts_with("lab/") { "og-lotto.png" } else { "og-home.png" }
@@ -83,7 +92,7 @@ pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
                 link rel="icon" type="image/png" sizes="192x192" href={ (up) "favicon-192.png" };
                 link rel="apple-touch-icon" href={ (up) "apple-touch-icon.png" };
                 link rel="preload" href={ (up) "assets/hahmlet-800.woff2" } as="font" type="font/woff2" crossorigin;
-                link rel="stylesheet" href={ (up) "assets/site.css" };
+                link rel="stylesheet" href={ (up) "assets/site.css?v=" (*CSS_V) };
                 script { (PreEscaped("document.documentElement.classList.add('js')")) }
             }
             body data-assets={ (up) "assets/" } {
@@ -102,7 +111,7 @@ pub fn layout(ctx: &Ctx, h: Head, body: Markup) -> Markup {
                     p.links { a href={ (up) "about.html" } { "소개" } a href={ (up) "contact.html" } { "문의하기" } a href={ (up) "privacy.html" } { "개인정보처리방침" } }
                     p { "© 2026 운세연구소" }
                 }
-                script src={ (up) "assets/site.js" } defer {}
+                script src={ (up) "assets/site.js?v=" (*JS_V) } defer {}
             }
         }
     }
