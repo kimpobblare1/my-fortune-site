@@ -42,6 +42,9 @@ pub fn feed(ctx: &Ctx, dreams: &[Dream], fortunes: &[Fortune]) -> String {
     if let (true, Some(date)) = (ctx.lab, crate::lab::OPEN.and_then(Date::parse)) {
         items.insert(0, Item { title: "띠별 번호로 1회부터 1255회까지 로또를 샀다면?".into(), path: crate::lab::PATH.into(), guid: crate::lab::PATH.into(), text: "열두 띠 번호를 지난 로또 1,255회에 모두 맞춰 보고 결과를 그래프로 정리했어요.".into(), date });
     }
+    if let Some(date) = Date::parse(crate::app_page::DATE).filter(|d| d.iso() <= ctx.today.iso()) {
+        items.insert(0, Item { title: "띠별 로또 번호, 앱인토스에서 쉽게 확인하세요".into(), path: crate::app_page::PATH.into(), guid: crate::app_page::PATH.into(), text: "토스 앱에서 열리는 ‘띠별 로또번호 추천’으로 이번 주 띠별 번호를 확인할 수 있어요.".into(), date });
+    }
     items.sort_by_key(|i| -i.date.jdn());
     items.truncate(30);
 

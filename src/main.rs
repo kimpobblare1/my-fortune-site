@@ -7,6 +7,7 @@
 use unselab::{calendar, lunar, saju, zodiac};
 
 mod draws;
+mod app_page;
 mod check_page;
 mod dream;
 mod lab;
@@ -78,6 +79,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     files.extend(fortunes.iter().enumerate().map(|(i, f)| (format!("2027/{}.html", zodiac::ZODIAC[i].slug), pages::year_page(&ctx, i, f))));
 
+    files.push((app_page::PATH.to_string(), app_page::page(&ctx)));
     if ctx.check {
         files.push((check_page::PATH.to_string(), check_page::page(&ctx)));
         // 지난 회차와 새로 받은 회차를 한 파일로 이어 브라우저가 읽게 한다

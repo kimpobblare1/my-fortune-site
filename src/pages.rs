@@ -154,9 +154,10 @@ fn read_head(title: Markup) -> Markup {
 
 /// 로또 도구로 가는 큰 버튼
 fn tools(ctx: &Ctx) -> Markup {
-    html! { @if ctx.check { nav.tools-nav aria-label="로또 도구" {
+    html! { nav.tools-nav aria-label="로또 도구" {
         @if ctx.check { a href=(crate::check_page::PATH) { b { "내 번호 역대 당첨 확인" } span { "1회부터 지금까지 당첨된 적이 있는지 찾아요" } } }
-    } } }
+        a href=(crate::app_page::PATH) { b { "앱인토스에서 번호 보기" } span { "띠별 로또 번호를 토스 앱에서 쉽게 확인해요" } }
+    } }
 }
 
 fn picker() -> Markup {
