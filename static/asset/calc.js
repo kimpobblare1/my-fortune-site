@@ -62,17 +62,20 @@ export function byOwner(assets, members) {
   for (const a of counted(assets)) out[ids.includes(a.owner) ? a.owner : 'etc'] += signed(a);
   return out;
 }
+// 들어온 돈(in), 주거비(home), 지출(out), 저축(save). 주거비로 정한 적이 없는 예전 항목은 이름을 보고 나눈다
+export const sideOf = i => i.kind === 'out' && !i.set && /이자|월세|전세/.test(i.name) ? 'home' : i.kind;
 export function flow(items) {
-  const s = { in: 0, out: 0, save: 0 };
-  for (const i of items) s[i.kind] += i.amount;
-  return { ...s, left: s.in - s.out - s.save, rate: s.in ? s.save / s.in : 0 };
+  const s = { in: 0, home: 0, out: 0, save: 0 };
+  for (const i of items) s[sideOf(i)] += i.amount;
+  return { ...s, left: s.in - s.home - s.out - s.save, rate: s.in ? s.save / s.in : 0 };
 }
 
 // 앞으로 계산 -----------------------------------------------------------
 // 한 칸은 한 달. 다음 달부터 저축이 들어가고, 이자는 세금을 뺀 만큼만 붙는다.
 // 만기가 있는 돈은 단리로 쌓였다가 만기에 원금과 이자를 합쳐 재예치 금리로 옮긴다.
 // 만기 없는 돈은 매달 이자가 원금에 더해진다.
-export function project({ assets, saves, assume, todayIso, months, extra = 0 }) {
+// short: 매달 모자라는 돈. 갖고 있는 돈에서 꺼내 쓴다고 본다.
+export function project({ assets, saves, assume, todayIso, months, extra = 0, short = 0 }) {
   const a = { ...DEFAULT_ASSUME, ...assume };
   const keep = 1 - a.tax / 100, start = todayIso.slice(0, 7);
   let pool = 0, debt = 0;
@@ -82,7 +85,7 @@ export function project({ assets, saves, assume, todayIso, months, extra = 0 }) 
     if (k.debt) { debt += x.amount; continue; }
     const end = x.due ? Math.round(daysUntil(x.due, todayIso) / 30.4375) : Infinity;
     if (end <= 0) { pool += x.amount; continue; }
-    const r = k.growth ? (x.rate ?? a.stock) / 1200 : (x.rate ?? 0) / 1200 * keep;
+    const r = k.growth ? (x.rate ?? a.stock) / 1200 : (x.rate ?? 0) / 1200 * (x.taxFree ? 1 : keep);
     boxes.set(x.id, { p: x.amount, acc: 0, r, end });
   }
   const now = totalOf(assets);
@@ -94,14 +97,14 @@ export function project({ assets, saves, assume, todayIso, months, extra = 0 }) 
       interest += i;
       if (b.end === Infinity) b.p += i; else b.acc += i;
     }
-    const pi = pool * a.reinvest / 1200 * keep;
+    const pi = Math.max(0, pool) * a.reinvest / 1200 * keep;
     pool += pi; interest += pi;
     for (const s of saves) {
       const b = s.asset && boxes.get(s.asset);
       if (b) b.p += s.amount; else pool += s.amount;
       put += s.amount;
     }
-    pool += extra; put += extra;
+    pool += extra - short; put += extra - short;
     for (const [id, b] of boxes) if (m >= b.end) { pool += b.p + b.acc; boxes.delete(id); }
     let total = pool - debt;
     for (const b of boxes.values()) total += b.p + b.acc;
@@ -131,12 +134,14 @@ export function extraFor(opts, goal, ym) {
 export function yearInterest(assets, assume) {
   const keep = 1 - ({ ...DEFAULT_ASSUME, ...assume }).tax / 100;
   return counted(assets).filter(a => !kindOf(a.kind).growth && !kindOf(a.kind).debt && a.rate)
-    .reduce((s, a) => s + a.amount * a.rate / 100 * keep, 0);
+    .reduce((s, a) => s + a.amount * a.rate / 100 * (a.taxFree ? 1 : keep), 0);
 }
 
 // 챙길 것 ---------------------------------------------------------------
-export function todos({ assets, plan, month, todayIso }) {
-  const out = [];
+export function todos({ assets, plan, month, todayIso, setup }) {
+  const out = [], left = flow(plan).left;
+  if (setup) out.push({ id: 'setup', level: 2, type: 'setup', title: '한 번만 확인해 주세요', body: '미래적금, 주거비, ISA를 누르면 한 번에 정리할 수 있어요.' });
+  if (left < 0) out.push({ id: 'short', level: 2, type: 'month', amount: -left, title: '매달 돈이 모자라요', body: '들어오는 돈보다 쓰고 모으는 돈이 많아요. 월급·저축의 금액을 확인해 주세요.' });
   for (const a of assets.filter(x => x.due)) {
     const d = daysUntil(a.due, todayIso);
     if (d < 0) out.push({ id: 'due-' + a.id, level: 2, type: 'asset', target: a.id, title: `${a.name} 만기가 지났어요`, body: `${dayText(a.due)} 만기였어요. 옮긴 곳과 금액으로 바꿔 주세요.` });
@@ -147,7 +152,7 @@ export function todos({ assets, plan, month, todayIso }) {
   const idle = counted(assets).filter(a => a.kind === 'cash' && !a.rate);
   const sum = idle.reduce((s, a) => s + a.amount, 0);
   if (sum >= 100) out.push({ id: 'idle', level: 1, type: 'asset', target: idle.sort((a, b) => b.amount - a.amount)[0].id, amount: sum, title: '금리를 안 적은 현금이 있어요', body: `${idle.map(a => a.name).join(', ')}에 금리를 적으면 예상 금액이 더 정확해져요.` });
-  const loan = plan.find(i => i.kind === 'out' && /이자|대출/.test(i.name));
+  const loan = plan.find(i => (i.kind === 'out' || i.kind === 'home') && /이자|대출/.test(i.name));
   if (loan && !assets.some(a => kindOf(a.kind).debt)) out.push({ id: 'debt', level: 1, type: 'debt', title: '이자는 나가는데 대출이 목록에 없어요', body: '남은 대출을 적으면 빚을 뺀 진짜 재산을 볼 수 있어요.' });
   if (month && !month.applied && month.items.some(i => i.kind === 'save' && i.asset))
     out.push({ id: 'apply', level: 1, type: 'apply', title: '이번 달 저축을 자산에 더했나요?', body: '월급·저축 화면에서 한 번에 더할 수 있어요.' });

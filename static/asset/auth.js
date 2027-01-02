@@ -1,12 +1,16 @@
 // 이메일 인증. 비밀번호 없이, 메일로 받은 링크로만 들어온다.
-import { firebaseConfig } from './config.js?v=20270102-3';
-import { fireStore } from './store.js?v=20270102-3';
+import { firebaseConfig } from './config.js?v=20270103-1';
+import { fireStore } from './store.js?v=20270103-1';
 
-const KEY = 'asset-email';
-const memo = {
-  get() { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } },
-  set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch { /* 저장이 막힌 브라우저 */ } },
-};
+const keep = key => ({
+  get() { try { return localStorage.getItem(key) || ''; } catch { return ''; } },
+  set(v) { try { v ? localStorage.setItem(key, v) : localStorage.removeItem(key); } catch { /* 저장이 막힌 브라우저 */ } },
+});
+const memo = keep('asset-email'), seen = keep('asset-seen');
+// 마지막으로 쓴 때부터 24시간 동안 로그인을 유지한다
+const DAY = 24 * 60 * 60 * 1000;
+const touch = () => seen.set(String(Date.now()));
+const old = () => { const t = +seen.get(); return t > 0 && Date.now() - t > DAY; };
 const WHY = {
   'auth/invalid-email': '이메일 주소를 다시 확인해 주세요.',
   'auth/missing-email': '이메일 주소를 적어 주세요.',
@@ -22,7 +26,7 @@ export const reason = e => WHY[e?.code] || `로그인하지 못했어요. (${e?.
 
 export async function connect(config = firebaseConfig, hook) {
   if (!config) return null;
-  const fb = await import('./firebase.js?v=20270102-3');
+  const fb = await import('./firebase.js?v=20270103-1');
   const app = fb.initializeApp(config);
   const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
   auth.languageCode = 'ko';
@@ -30,13 +34,25 @@ export async function connect(config = firebaseConfig, hook) {
   hook?.(fb, auth, db);
   return {
     lastEmail: memo.get,
-    watch: fn => fb.onAuthStateChanged(auth, fn),
+    watch(fn) {
+      let expired = false;
+      const check = () => { if (auth.currentUser && old()) { expired = true; seen.set(''); fb.signOut(auth); return true; } return false; };
+      const used = () => { if (auth.currentUser && !check()) touch(); };
+      fb.onAuthStateChanged(auth, u => {
+        if (u && check()) return;
+        if (u) touch();
+        fn(u, expired); expired = false;
+      });
+      setInterval(check, 60000);
+      for (const e of ['pointerdown', 'keydown']) addEventListener(e, used, { passive: true });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) used(); });
+    },
     async send(email) {
       await fb.sendSignInLinkToEmail(auth, email, { url: location.origin + location.pathname, handleCodeInApp: true });
       memo.set(email);
     },
     isLink: url => fb.isSignInWithEmailLink(auth, url),
-    async enter(email, url) { await fb.signInWithEmailLink(auth, email, url); memo.set(''); },
+    async enter(email, url) { touch(); await fb.signInWithEmailLink(auth, email, url); memo.set(email); },
     leave: () => fb.signOut(auth),
     store: user => fireStore(fb, db, user.email),
   };

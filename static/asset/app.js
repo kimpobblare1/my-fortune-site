@@ -1,6 +1,6 @@
-import * as C from './calc.js?v=20270102-3';
-import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js?v=20270102-3';
-import { connect, reason } from './auth.js?v=20270102-3';
+import * as C from './calc.js?v=20270103-1';
+import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js?v=20270103-1';
+import { connect, reason } from './auth.js?v=20270103-1';
 
 const root = document.getElementById('app');
 const preview = globalThis.HOME_ASSET_SEED || null;
@@ -38,7 +38,7 @@ const nameOf = id => members().find(m => m.id === id)?.name || '기타';
 const colorOf = id => 'c-' + (['m1', 'm2', 'm3'].includes(id) ? id : 'etc');
 const assets = () => list(state.assets), plan = () => list(state.plan);
 const assume = () => ({ ...C.DEFAULT_ASSUME, ...state.settings.assume });
-const opts = () => ({ assets: assets(), saves: plan().filter(i => i.kind === 'save'), assume: assume(), todayIso: today() });
+const opts = () => ({ assets: assets(), saves: plan().filter(i => i.kind === 'save'), short: Math.max(0, -C.flow(plan()).left), assume: assume(), todayIso: today() });
 const snapOf = all => ({ total: C.totalOf(all), owners: C.byOwner(all, members()), date: today() });
 
 // 바꾸기: 화면에 바로 보이고, 되돌릴 수 있다 ----------------------------------------
@@ -138,8 +138,8 @@ function home(total) {
   const own = C.byOwner(assets(), members());
   const owners = [...members().map(m => m.id), 'etc'].filter(id => own[id] > 0 || id !== 'etc');
   const f = C.flow(currentMonth().items), kinds = C.KINDS.map(k => ({ ...k, sum: C.counted(assets()).filter(a => a.kind === k.id).reduce((s, a) => s + a.amount, 0) })).filter(k => k.sum && !k.debt).sort((a, b) => b.sum - a.sum);
-  const cash = kinds.find(k => k.id === 'cash')?.sum || 0, out = C.flow(plan()).out;
-  const todo = C.todos({ assets: assets(), plan: plan(), month: state.months[thisYm()], todayIso: today() });
+  const cash = kinds.find(k => k.id === 'cash')?.sum || 0, spend = C.flow(plan()), out = spend.home + spend.out;
+  const todo = C.todos({ assets: assets(), plan: plan(), month: state.months[thisYm()], todayIso: today(), setup: needSetup() });
   return [cover, h('div', { class: 'wrap two' },
     todo.length > 0 && h('section', { class: 'wide' }, h('div', { class: 'head' }, h('h2', {}, '챙길 것')),
       h('ul', { class: 'todo' }, todo.map(t => h('li', {}, h('button', { type: 'button', class: t.level > 1 && 'hot', onclick: () => doTodo(t) }, h('b', {}, t.title, t.amount ? ` (${won(t.amount)})` : ''), h('span', { class: 'soft small' }, t.body)))))),
@@ -157,19 +157,21 @@ function home(total) {
         h('li', {}, '1년 예상 이자(세금 뺀 값)', h('span', { class: 'num' }, won(Math.round(C.yearInterest(assets(), assume()))))),
       )))];
 }
-function split(parts) {
+function split(parts, over) {
   const all = parts.reduce((s, p) => s + Math.max(0, p.n), 0);
   return h('div', { class: 'split', role: 'img', 'aria-label': parts.map(p => `${p.name} ${Math.round(p.n / all * 100)}%`).join(', ') },
-    parts.filter(p => p.n > 0).map(p => { const r = p.n / all * 100; return h('i', { class: `${p.cls}${p.dark ? ' dark' : ''}`, css: `width:${r}%`, title: `${p.name} ${won(p.n)} (${Math.round(r)}%)` }, r >= 13 ? `${Math.round(r)}%` : ''); }));
+    parts.filter(p => p.n > 0).map(p => { const r = p.n / all * 100; return h('i', { class: `${p.cls}${p.dark ? ' dark' : ''}`, css: `width:${r}%`, title: `${p.name} ${won(p.n)} (${Math.round(r)}%)` }, r >= 13 && !over ? `${Math.round(r)}%` : ''); }));
 }
-const flowSplit = f => split([{ cls: 'c-out', name: '쓰는 돈', n: f.out, dark: true }, { cls: 'c-save', name: '모으는 돈', n: f.save }, { cls: 'c-left', name: '남는 돈', n: f.left, dark: true }]);
-const flowKey = f => h('ul', { class: 'key' }, [['c-out', '쓰는 돈', f.out], ['c-save', '모으는 돈', f.save], ['c-left', f.left < 0 ? '모자란 돈' : '남는 돈', f.left]].map(([c, t, n]) => h('li', {}, h('i', { class: 'chip ' + c }), t, h('span', { class: 'num' + (n < 0 ? ' minus' : '') }, won(n)))));
+const flowSplit = f => split([{ cls: 'c-home', name: '주거비', n: f.home }, { cls: 'c-out', name: '지출', n: f.out, dark: true }, { cls: 'c-save', name: '저축', n: f.save }, { cls: 'c-left', name: '남는 돈', n: f.left, dark: true }], f.left < 0);
+const flowKey = f => h('ul', { class: 'key' }, [['c-home', '주거비', f.home], ['c-out', '지출', f.out], ['c-save', '저축', f.save], ['c-left', f.left < 0 ? '모자란 돈' : '남는 돈', f.left]].map(([c, t, n]) => h('li', {}, h('i', { class: 'chip ' + c }), t, h('span', { class: 'num' + (n < 0 ? ' minus' : '') }, won(n)))));
 function doTodo(t) {
   if (t.type === 'asset') return assetForm(state.assets[t.target] && { id: t.target, ...state.assets[t.target] });
   if (t.type === 'debt') return assetForm(null, { kind: 'debt', name: '대출' });
+  if (t.type === 'setup') return setupForm();
+  if (t.type === 'month') { ui.base = true; return go('month'); }
   if (t.type === 'apply') { ui.base = false; ui.ym = thisYm(); return go('month'); }
   const s = { id: t.target, ...state.plan[t.target] };
-  assetForm(null, { name: s.name, kind: 'saving' }, id => [{ col: 'plan', id: s.id, data: { ...strip(state.plan[s.id]), asset: id } }, ...monthLink(s.id, id)]);
+  assetForm(null, { name: s.name, kind: 'saving', taxFree: /미래적금|도약/.test(s.name) }, id => [{ col: 'plan', id: s.id, data: { ...strip(state.plan[s.id]), asset: id } }, ...monthLink(s.id, id)]);
 }
 const monthLink = (item, asset) => { const m = state.months[thisYm()]; return m ? [{ col: 'months', id: thisYm(), data: { ...strip(m), items: m.items.map(i => i.id === item ? { ...i, asset } : i) } }] : []; };
 
@@ -247,12 +249,12 @@ function assetForm(a, preset = {}, more) {
       pick('kind', '종류', C.KINDS.map(k => [k.id, k.name]), v.kind),
       h('div', { class: 'pair' }, text('rate', '금리(연 %)', v.rate ?? '', { inputmode: 'decimal', placeholder: '없으면 비워요' }), text('due', '만기일', v.due ?? '', { type: 'date' })),
       text('memo', '메모', v.memo ?? ''),
-      check('count', '총액에 넣기', !v.excluded)],
+      check('free', '이자에 세금이 없어요(비과세)', !!v.taxFree), check('count', '총액에 넣기', !v.excluded)],
     save(f) {
       const amount = readMoney(f.amount), rate = f.rate === '' ? null : Number(String(f.rate).replace('%', ''));
       if (rate != null && !(rate >= 0 && rate <= 100)) throw ['rate', '금리는 4.3처럼 숫자로 적어 주세요.'];
       const id = a?.id || uid();
-      const data = { owner: f.owner, name: f.name.trim(), kind: f.kind, amount, formula: C.isFormula(f.amount) ? f.amount.trim() : null, rate, due: f.due || null, memo: f.memo.trim(), excluded: !f.count, order: a?.order ?? Date.now() };
+      const data = { owner: f.owner, name: f.name.trim(), kind: f.kind, amount, formula: C.isFormula(f.amount) ? f.amount.trim() : null, rate, due: f.due || null, memo: f.memo.trim(), taxFree: f.free, excluded: !f.count, order: a?.order ?? Date.now() };
       change([{ col: 'assets', id, data }, ...(more?.(id) || [])], a ? `${data.name} 고쳤어요` : `${data.name} 추가했어요`);
     },
     remove: a && (() => change([{ col: 'assets', id: a.id, data: null }], `${a.name} 지웠어요`)),
@@ -261,13 +263,13 @@ function assetForm(a, preset = {}, more) {
 
 // 월급·저축 --------------------------------------------------------------------
 const currentMonth = (ym = thisYm()) => state.months[ym] || { items: plan().map(strip), applied: null, draft: true };
-const SIDE = [['in', '들어온 돈'], ['out', '쓴 돈'], ['save', '모은 돈']];
+const SIDE = [['in', '들어온 돈'], ['home', '주거비'], ['out', '지출'], ['save', '저축']];
 function monthPage(total) {
   const ym = ui.ym ||= thisYm(), m = currentMonth(ym), items = ui.base ? plan() : m.items, f = C.flow(items);
   const first = Object.keys(state.months).sort()[0] || thisYm(), max = C.addMonths(thisYm(), 1);
   const linked = items.filter(i => i.kind === 'save' && state.assets[i.asset]);
   const years = Object.entries(state.months).filter(([k]) => k <= thisYm()).sort().reverse().slice(0, 24);
-  const sums = years.map(([, x]) => C.flow(x.items)).reduce((s, x) => ({ in: s.in + x.in, out: s.out + x.out, save: s.save + x.save, left: s.left + x.left }), { in: 0, out: 0, save: 0, left: 0 });
+  const sums = years.map(([, x]) => C.flow(x.items)).reduce((s, x) => ({ in: s.in + x.in, home: s.home + x.home, out: s.out + x.out, save: s.save + x.save, left: s.left + x.left }), { in: 0, home: 0, out: 0, save: 0, left: 0 });
   return [slim(total), h('div', { class: 'wrap two' },
     h('section', { class: 'wide' },
       h('div', { class: 'head' },
@@ -281,15 +283,15 @@ function monthPage(total) {
       !ui.base && ym === thisYm() && linked.length > 0 && (m.applied
         ? h('div', { class: 'note' }, h('p', {}, '이 달 저축을 자산에 더해 뒀어요.'), btn('더한 것 빼기', () => applySave(ym, m, linked, -1)))
         : h('div', { class: 'note' }, h('p', {}, '통장에 저축이 들어갔나요? 누르면 연결된 자산 금액이 한 번에 늘어나요.'), btn('저축을 자산에 더하기', () => applyForm(ym, m, linked), 'full')))),
-    SIDE.map(([k, t]) => h('section', { class: k === 'out' ? 'tall' : '' }, h('div', { class: 'head' }, h('h2', {}, t), btn('추가', () => itemForm(null, k, ym))),
-      h('div', { class: 'rows' }, items.filter(i => i.kind === k).map(i => h('button', { type: 'button', class: 'row', onclick: () => itemForm(i, k, ym) }, h('b', {}, i.name), h('span', { class: 'num' }, won(i.amount)),
+    SIDE.map(([k, t]) => h('section', {}, h('div', { class: 'head' }, h('h2', {}, t), btn('추가', () => itemForm(null, k, ym))),
+      h('div', { class: 'rows' }, items.filter(i => C.sideOf(i) === k).map(i => h('button', { type: 'button', class: 'row', onclick: () => itemForm(i, k, ym) }, h('b', {}, i.name), h('span', { class: 'num' }, won(i.amount)),
         (i.memo || k === 'save') && h('span', { class: 'sub inline' }, k === 'save' && h('span', {}, state.assets[i.asset] ? `${state.assets[i.asset].name}에 쌓여요` : '연결된 자산이 없어요'), i.memo && h('span', {}, i.memo)))),
-        !items.some(i => i.kind === k) && h('p', { class: 'none' }, '아직 없어요.')),
+        !items.some(i => C.sideOf(i) === k) && h('p', { class: 'none' }, '아직 없어요.')),
       h('p', { class: 'sum' }, h('span', {}, '합계'), h('span', { class: 'num' }, won(f[k]))))),
     years.length > 0 && h('section', { class: 'wide' }, h('div', { class: 'head' }, h('h2', {}, '달마다 모은 기록'), h('p', {}, '새 달에 이 사이트를 열면 지난달 기록이 저절로 쌓여요.')),
-      h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['달', '들어온 돈', '쓴 돈', '모은 돈', '남은 돈', '저축률'].map(t => h('th', { scope: 'col' }, t)))),
-        h('tbody', {}, years.map(([k, x]) => { const s = C.flow(x.items); return h('tr', { class: !ui.base && k === ym && 'on' }, h('td', {}, h('button', { type: 'button', onclick: () => { ui.ym = k; ui.base = false; draw(); scrollTo(0, 0); } }, ymText(k))), [s.in, s.out, s.save, s.left].map(n => h('td', { class: n < 0 && 'minus' }, brief(n))), h('td', {}, Math.round(s.rate * 100) + '%')); })),
-        years.length > 1 && h('tfoot', {}, h('tr', {}, h('td', {}, '합계'), [sums.in, sums.out, sums.save, sums.left].map(n => h('td', {}, brief(n))), h('td', {}, Math.round(sums.in ? sums.save / sums.in * 100 : 0) + '%')))))))];
+      h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['달', '들어온 돈', '주거비', '지출', '저축', '남은 돈', '저축률'].map(t => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, years.map(([k, x]) => { const s = C.flow(x.items); return h('tr', { class: !ui.base && k === ym && 'on' }, h('td', {}, h('button', { type: 'button', onclick: () => { ui.ym = k; ui.base = false; draw(); scrollTo(0, 0); } }, ymText(k))), [s.in, s.home, s.out, s.save, s.left].map(n => h('td', { class: n < 0 && 'minus' }, brief(n))), h('td', {}, Math.round(s.rate * 100) + '%')); })),
+        years.length > 1 && h('tfoot', {}, h('tr', {}, h('td', {}, '합계'), [sums.in, sums.home, sums.out, sums.save, sums.left].map(n => h('td', { class: n < 0 && 'minus' }, brief(n))), h('td', {}, Math.round(sums.in ? sums.save / sums.in * 100 : 0) + '%')))))))];
 }
 function applyForm(ym, m, linked) {
   form({
@@ -308,16 +310,17 @@ function applySave(ym, m, linked, way) {
 function itemForm(i, kind, ym) {
   const v = i || { kind, name: '', memo: '' }, base = ui.base;
   form({
-    title: i ? `${i.name} 고치기` : { in: '들어온 돈 추가', out: '쓴 돈 추가', save: '모은 돈 추가' }[kind],
+    title: i ? `${i.name} 고치기` : { in: '들어온 돈 추가', home: '주거비 추가', out: '지출 추가', save: '저축 추가' }[kind],
     body: [
-      text('name', '이름', v.name, { required: true, placeholder: { in: '예: 월급', out: '예: 관리비', save: '예: 적금' }[kind] }),
+      text('name', '이름', v.name, { required: true, placeholder: { in: '예: 월급', home: '예: 대출 이자', out: '예: 관리비', save: '예: 적금' }[kind] }),
       money('amount', '금액(만원)', v),
+      (kind === 'home' || kind === 'out') && radios('side', '어디에 넣을까요', [['home', '주거비'], ['out', '지출']], kind),
       kind === 'save' && pick('asset', '어느 자산에 쌓이나요', [['', '연결 안 함'], ...assets().filter(a => !C.kindOf(a.kind).debt).map(a => [a.id, `${a.name} (${nameOf(a.owner)})`])], state.assets[v.asset] ? v.asset : ''),
       text('memo', '메모', v.memo ?? ''),
       radios('where', '어디에 적용할까요', base ? [['all', '기본값과 이번 달'], ['plan', '기본값만(다음 달부터)']] : [['month', `${+ym.slice(5)}월만`], ['all', `${+ym.slice(5)}월과 매달 기본값`]], base ? 'all' : i ? 'month' : 'all')],
     save(f) {
       const amount = readMoney(f.amount), id = i?.id || uid();
-      const data = { kind, name: f.name.trim(), amount, formula: C.isFormula(f.amount) ? f.amount.trim() : null, memo: f.memo.trim(), order: i?.order ?? Date.now(), ...(kind === 'save' ? { asset: f.asset || null } : {}) };
+      const data = { kind: f.side || kind, set: true, name: f.name.trim(), amount, formula: C.isFormula(f.amount) ? f.amount.trim() : null, memo: f.memo.trim(), order: i?.order ?? Date.now(), ...(kind === 'save' ? { asset: f.asset || null } : {}) };
       put(id, data, f.where, `${data.name} 저장했어요`);
     },
     remove: i && (f => put(i.id, null, f.where, `${i.name} 지웠어요`)),
@@ -331,6 +334,48 @@ function itemForm(i, kind, ym) {
     }
     change(ops, message);
   }
+}
+
+// 처음 한 번 정리하기: 이자와 통신비 나누기, 미래적금 넣기 ------------------------------
+const needSetup = () => !state.settings.setup && plan().length > 0 && !plan().some(i => /미래적금/.test(i.name));
+function setupForm() {
+  const mix = plan().find(i => i.kind === 'out' && !i.set && /이자/.test(i.name) && /통신/.test(i.name)), old = plan().filter(i => i.kind === 'save' && /도약/.test(i.name));
+  const stocks = assets().filter(a => a.kind === 'stock').sort((a, b) => b.amount - a.amount);
+  const next = (items, f) => {
+    const out = [], n = t => { if (!String(t ?? '').trim()) return 0; const x = C.evalAmount(t); if (x == null || x < 0) throw ['', '금액은 숫자로 적어 주세요.']; return x; };
+    for (const i of items) {
+      if (f.old === 'drop' && old.some(o => o.id === i.id)) continue;
+      if (mix && i.id === mix.id) {
+        const tel = n(f.tel);
+        if (tel > i.amount) throw ['tel', `통신비가 ${man(i.amount)}원보다 클 수 없어요.`];
+        out.push({ ...i, kind: 'home', set: true, name: tel ? '이자' : i.name, amount: i.amount - tel, formula: null });
+        if (tel) out.push({ id: i.id + 't', kind: 'out', set: true, name: '통신비', amount: tel, memo: '', order: i.order + .5 });
+      } else out.push(i);
+    }
+    members().forEach((m, k) => { const a = n(f['new_' + m.id]); if (a) out.push({ id: 'mirae-' + m.id, kind: 'save', set: true, name: `미래적금(${m.name})`, amount: a, memo: '', asset: null, order: Date.now() + k }); });
+    return out;
+  };
+  const line = h('p', { class: 'help', 'aria-live': 'polite', css: 'font-size:15px' });
+  const tell = () => { try { const f = C.flow(next(plan(), box.read())); line.replaceChildren('이렇게 하면 매달 저축 ', h('b', {}, man(f.save) + '원'), f.left < 0 ? ', 모자란 돈 ' : ', 남는 돈 ', h('b', { class: f.left < 0 && 'minus' }, man(Math.abs(f.left)) + '원')); } catch (e) { line.textContent = e[1] || ''; } };
+  const num = (name, label, value) => text(name, label, value, { inputmode: 'decimal', maxlength: 20 });
+  const box = form({
+    title: '한 번에 정리하기', saveText: '이대로 반영',
+    body: [
+      h('div', { class: 'pair' }, members().map(m => num('new_' + m.id, `${m.name} 미래적금(만원)`, 50))),
+      old.length > 0 && h('div', {}, radios('old', `${old[0].name} ${man(old.reduce((s, i) => s + i.amount, 0))}원은요?`, [['drop', '빼기'], ['keep', '그대로 두기']], 'drop'), h('p', { class: 'help' }, '도약계좌와 미래적금은 한 사람이 같이 가질 수 없어요.')),
+      mix && h('div', {}, num('tel', `${mix.name} ${man(mix.amount)}원 중 통신비(만원)`, ''), h('p', { class: 'help' }, '적으면 이자는 주거비, 통신비는 지출로 나눠요. 비우면 합친 채로 주거비에 넣어요.')),
+      stocks.length > 0 && pick('isa', 'ISA 계좌로 바꿀 주식', [...stocks.map(a => [a.id, `${a.name} ${man(a.amount)}원 (${nameOf(a.owner)})`]), ['', '바꾸지 않기']], stocks[0].id),
+      line],
+    save(f) {
+      const ym = thisYm(), before = plan(), after = next(before, f), { draft, ...m } = strip(currentMonth());
+      const ops = after.filter(i => JSON.stringify(i) !== JSON.stringify(before.find(x => x.id === i.id))).map(({ id, ...data }) => ({ col: 'plan', id, data: strip(data) }));
+      for (const i of before) if (!after.some(x => x.id === i.id)) ops.push({ col: 'plan', id: i.id, data: null });
+      const isa = state.assets[f.isa];
+      if (isa) ops.push({ col: 'assets', id: f.isa, data: { ...strip(isa), kind: 'isa', name: isa.name === '주식' ? 'ISA' : isa.name } });
+      change([...ops, { col: 'months', id: ym, data: { ...m, items: next(m.items, f).map(strip) } }, { col: 'settings', id: 'settings', data: { ...strip(state.settings), setup: 1 } }], '모두 반영했어요');
+    },
+  });
+  box.addEventListener('input', tell); tell();
 }
 
 // 앞으로 -----------------------------------------------------------------------
@@ -365,13 +410,14 @@ function futurePage(total) {
     h('section', { class: 'wide' }, h('div', { class: 'head' }, h('h2', {}, '언제 얼마를 모으나'), btn('목표 추가', () => goalForm())),
       h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['목표', '이대로 가면', '더 모으면'].map(t => h('th', { scope: 'col' }, t)))), body)),
       list(state.goals).filter(g => g.by).map(g => { const e = C.extraFor(o, g.amount, g.by); return e != null && h('p', { class: 'help', css: 'margin-top:10px' }, `${g.name}: ${ymText(g.by)}까지 모으려면 ${e <= 0 ? '지금 저축으로 충분해요.' : `매달 ${won(Math.ceil(e))} 더 모아야 해요.`}`); })),
-    h('section', {}, h('div', { class: 'head' }, h('h2', {}, '해마다 얼마'), h('p', {}, `매달 ${won(put)}씩 모을 때 12월 금액이에요.`)),
+    h('section', {}, h('div', { class: 'head' }, h('h2', {}, '해마다 얼마'), h('p', {}, `매달 ${won(put)}씩 모으${o.short ? `고 ${won(o.short)}이 모자랄` : '을'} 때 12월 금액이에요.`)),
       h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['연말', '모인 돈', '지금부터 붙은 이자'].map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, ends.map(r => h('tr', {}, h('td', {}, `${r.ym.slice(0, 4)}년`), h('td', {}, won(r.total)), h('td', {}, won(Math.round(r.interest))))))))),
     h('section', {}, h('div', { class: 'head' }, h('h2', {}, '만기 순서'), h('p', {}, '다음에 어디에 넣을지 미리 정해 두세요.')),
       dues.length ? h('div', { class: 'rows' }, dues.map(a => h('button', { type: 'button', class: 'row', onclick: () => assetForm(a) }, h('b', {}, a.name), h('span', { class: 'num' }, won(a.amount)), h('span', { class: 'sub inline' }, h('span', {}, nameOf(a.owner)), h('span', {}, dueText(a)), a.rate != null && h('span', {}, `연 ${a.rate}%`))))) : h('p', { class: 'none' }, '만기가 있는 자산이 없어요.')),
     h('section', { class: 'wide' }, h('div', { class: 'head' }, h('h2', {}, '이렇게 계산했어요'), btn('가정 바꾸기', assumeForm)),
       h('ul', { class: 'key' },
         h('li', {}, '매달 저축', h('span', { class: 'num' }, won(put))),
+        o.short > 0 && h('li', {}, '매달 모자라서 꺼내 쓰는 돈', h('span', { class: 'num minus' }, won(-o.short))),
         h('li', {}, '주식·ISA·연금 연 수익률', h('span', { class: 'num' }, `${as.stock}%`)),
         h('li', {}, '만기 뒤 다시 넣을 금리', h('span', { class: 'num' }, `연 ${as.reinvest}%`)),
         h('li', {}, '이자에서 떼는 세금', h('span', { class: 'num' }, `${as.tax}%`))),
@@ -416,7 +462,7 @@ function settingsForm() {
 }
 function csv() {
   const q = v => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t) && !Number.isFinite(+t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
-  const lines = [['구분', '이름', '종류', '금액(만원)', '금리(%)', '만기일', '메모', '총액 포함'], ...assets().map(a => [nameOf(a.owner), a.name, C.kindOf(a.kind).name, C.signed(a), a.rate, a.due, a.memo, a.excluded ? '아니요' : '예']), [], ['달', '들어온 돈', '쓴 돈', '모은 돈', '남은 돈'], ...Object.entries(state.months).sort().map(([k, m]) => { const f = C.flow(m.items); return [k, f.in, f.out, f.save, f.left]; }), [], ['달', '총자산(만원)'], ...Object.entries(state.snapshots).sort().map(([k, s]) => [k, s.total])];
+  const lines = [['구분', '이름', '종류', '금액(만원)', '금리(%)', '만기일', '메모', '총액 포함'], ...assets().map(a => [nameOf(a.owner), a.name, C.kindOf(a.kind).name, C.signed(a), a.rate, a.due, a.memo, a.excluded ? '아니요' : '예']), [], ['달', '들어온 돈', '주거비', '지출', '저축', '남은 돈'], ...Object.entries(state.months).sort().map(([k, m]) => { const f = C.flow(m.items); return [k, f.in, f.home, f.out, f.save, f.left]; }), [], ['달', '총자산(만원)'], ...Object.entries(state.snapshots).sort().map(([k, s]) => [k, s.total])];
   return '\ufeff' + lines.map(l => l.map(q).join(',')).join('\r\n');
 }
 function download(name, body, type) {
@@ -482,6 +528,7 @@ function form({ title, body, save, remove, saveText = '저장', seen }) {
     seen?.at && h('p', { class: 'help' }, `마지막 수정: ${new Date(seen.at).toLocaleDateString('ko-KR')}${seen.by ? `, ${seen.by}` : ''}`),
     h('div', { class: 'foot' }, remove && btn('지우기', () => { box.close(); remove(read()); }, 'bad'), btn('닫기', () => box.close()), h('button', { class: 'btn full' }, saveText)));
   const box = h('dialog', { 'aria-label': title, onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close(); } }, el);
+  box.read = read;
   document.body.append(box); box.showModal();
   const firstEmpty = el.querySelector('input[type=text]');
   (firstEmpty && !firstEmpty.value ? firstEmpty : el.querySelector('h2')).focus();
@@ -517,7 +564,10 @@ function sent(email) {
 async function arrive(url) {
   const clean = () => history.replaceState(null, '', location.pathname);
   const email = gate.lastEmail();
-  if (email) { screen(h('p', {}, '들어가는 중이에요.')); try { await gate.enter(email, url); clean(); } catch (x) { clean(); login(reason(x)); } return; }
+  if (email) {
+    screen(h('p', {}, '들어가는 중이에요.'));
+    try { await gate.enter(email, url); clean(); return; } catch (x) { if (x?.code !== 'auth/invalid-email') { clean(); login(reason(x)); return; } }
+  }
   const f = login('메일을 받은 주소를 한 번 더 적어 주세요.');
   f.querySelector('.btn').textContent = '들어가기';
   f.addEventListener('submit', async e => {
@@ -527,7 +577,8 @@ async function arrive(url) {
 }
 
 let off;
-let fillTimer;
+let fillTimer, asked = false;
+function askSetup() { if (asked || !state.settings || !needSetup() || document.querySelector('dialog')) return; asked = true; setupForm(); }
 const show = s => {
   state = s;
   if (!s.ready) return;
@@ -535,7 +586,7 @@ const show = s => {
   try { draw(); } catch (e) { console.error(e); screen(h('p', {}, '화면을 여는 중에 문제가 생겼어요. 새로고침해 주세요.'), btn('새로고침', () => location.reload(), 'full')); return; }
   // 여러 묶음이 나눠서 들어오므로 다 들어온 뒤에 이번 달 기록을 만든다
   clearTimeout(fillTimer);
-  if (preview) fillMonths(); else fillTimer = setTimeout(() => { if (state?.ready) fillMonths(); }, 600);
+  if (preview) fillMonths(); else fillTimer = setTimeout(() => { if (!state?.ready) return; fillMonths(); askSetup(); }, 600);
 };
 export async function start(config, hook) {
   if (preview) { store = memoryStore(preview); store.subscribe(show); return; }
@@ -543,7 +594,8 @@ export async function start(config, hook) {
   try { gate = await connect(config, hook); } catch { screen(h('p', {}, '연결하지 못했어요. 새로고침해 주세요.')); return; }
   if (!gate) { screen(h('p', {}, '아직 준비 중이에요. 이메일 인증을 연결하면 열려요.')); return; }
   let message = '';
-  gate.watch(u => {
+  gate.watch((u, expired) => {
+    if (expired) message = '24시간 동안 쓰지 않아서 로그아웃됐어요. 메일로 다시 들어와 주세요.';
     off?.(); off = null; user = u; state = null; filled = '';
     document.querySelectorAll('dialog').forEach(d => d.close());
     if (!u) { if (gate.isLink(location.href)) arrive(location.href); else login(message); message = ''; return; }

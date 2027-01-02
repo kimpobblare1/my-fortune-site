@@ -4,11 +4,11 @@
 :root{color-scheme:light dark;
 --cover:#0f4a46;--cover-ink:#fff;--cover-soft:#a9cfc6;--cover-line:#2b6761;--cover-mark:#bfe8dc;
 --paper:#fff;--bg:#e6edeb;--ink:#152a2c;--soft:#566a6c;--line:#d5dfdd;--field:#f3f7f6;--act:#0f5c56;--act-ink:#fff;--warn:#b3301c;--warn-bg:#fbeae6;
---m1:#257de0;--m2:#f47230;--m3:#00b894;--etc:#8b9a9c;--spend:#8b9a9c;--save:#0f7a70;--left:#c6d3d0;
+--m1:#257de0;--m2:#f47230;--m3:#00b894;--etc:#8b9a9c;--spend:#8b9a9c;--house:#7257c9;--save:#00836f;--left:#c6d3d0;
 --gut:clamp(18px,4.5vw,40px)}
 @media(prefers-color-scheme:dark){:root{
 --cover:#0c3735;--cover-soft:#9cc4ba;--cover-line:#215450;--paper:#162122;--bg:#0d1516;--ink:#e9f0ef;--soft:#9db0b0;--line:#2b3a3b;--field:#1e2b2c;--act:#8ed6c8;--act-ink:#0b2624;--warn:#ff9a85;--warn-bg:#3a211c;
---m1:#338ced;--m2:#e76624;--m3:#00a888;--etc:#7d8d8f;--spend:#7d8d8f;--save:#37a596;--left:#41504f}}
+--m1:#338ced;--m2:#e76624;--m3:#00a888;--etc:#7d8d8f;--spend:#7d8d8f;--house:#9887ef;--save:#37a596;--left:#41504f}}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word}
@@ -74,7 +74,7 @@ section:last-child{border:0}
 .btn.full{background:var(--act);color:var(--act-ink)}.btn.quiet{border-color:var(--line);color:var(--ink);font-weight:500}.btn.bad{border-color:transparent;color:var(--warn);padding:0 8px}
 .btn:disabled{opacity:.45;cursor:default}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
-@media(min-width:860px){.two{grid-template-columns:1fr 1fr!important;column-gap:56px!important}.two>.wide{grid-column:1/-1}.two>.tall{grid-column:2;grid-row:span 2}}
+@media(min-width:860px){.two{grid-template-columns:1fr 1fr!important;column-gap:56px!important}.two>.wide{grid-column:1/-1}}
 
 /* 나눈 막대 */
 .split{display:flex;gap:2px;height:28px}
@@ -84,7 +84,7 @@ section:last-child{border:0}
 .key li{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line)}.key li:last-child{border:0}
 .key .num{margin-left:auto;font-weight:700}
 .chip{flex:none;width:12px;height:12px;border-radius:3px}
-.c-m1{background:var(--m1)}.c-m2{background:var(--m2)}.c-m3{background:var(--m3)}.c-etc{background:var(--etc)}.c-out{background:var(--spend)}.c-save{background:var(--save)}.c-left{background:var(--left)}
+.c-m1{background:var(--m1)}.c-m2{background:var(--m2)}.c-m3{background:var(--m3)}.c-etc{background:var(--etc)}.c-out{background:var(--spend)}.c-home{background:var(--house)}.c-save{background:var(--save)}.c-left{background:var(--left)}
 
 /* 챙길 것 */
 .todo li{border-bottom:1px solid var(--line)}.todo li:last-child{border:0}
@@ -130,6 +130,7 @@ tfoot td{font-weight:700;border:0}
 
 /* 입력 */
 dialog{border:0;padding:0;width:min(100vw,460px);max-height:100dvh;background:var(--paper);color:var(--ink);border-radius:14px;box-shadow:0 20px 60px #0006}
+dialog h2:focus{outline:none}
 dialog::backdrop{background:#0b1f1e99}
 dialog form{display:grid;gap:16px;padding:22px 22px max(22px,env(safe-area-inset-bottom))}
 label,.field{display:grid;gap:5px;font-size:15px}
