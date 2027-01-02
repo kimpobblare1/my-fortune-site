@@ -1,0 +1,83 @@
+// 자료 보관함. 화면은 state만 보고, 바꿀 때는 commit만 부른다.
+// commit([{ col:'assets', id:'x', data:{...} }, { col:'assets', id:'y', data:null }])  null이면 삭제
+
+export const COLS = ['assets', 'plan', 'months', 'snapshots', 'goals'];
+export const SETTINGS = { members: [{ id: 'm1', name: '나' }, { id: 'm2', name: '배우자' }], assume: { reinvest: 3, stock: 0, tax: 15.4 } };
+const blank = () => ({ ready: false, settings: null, assets: {}, plan: {}, months: {}, snapshots: {}, goals: {} });
+
+// 되돌리기용: 바꾸기 전 모습
+export const inverse = (state, ops) => ops.map(({ col, id }) => ({ col, id, data: col === 'settings' ? state.settings : state[col][id] ?? null })).reverse();
+
+export function memoryStore(seed) {
+  let state = { ...blank(), ready: true }, listen = () => {};
+  const store = {
+    get state() { return state; },
+    subscribe(fn) { listen = fn; fn(state); return () => {}; },
+    async commit(ops) {
+      const next = { ...state };
+      for (const { col, id, data } of ops) {
+        if (col === 'settings') { next.settings = data; continue; }
+        next[col] = { ...next[col] };
+        if (data) next[col][id] = structuredClone(data); else delete next[col][id];
+      }
+      state = next; listen(state);
+    },
+  };
+  if (seed) store.commit(toOps(seed));
+  return store;
+}
+
+export function fireStore(fb, db, who) {
+  let state = blank();
+  const home = fb.doc(db, 'homes', 'home');
+  return {
+    get state() { return state; },
+    subscribe(fn, fail) {
+      // 인터넷이 끊기면 파이어베이스가 '비어 있음'을 먼저 알려 준다. 서버가 확인해 준 자료를 한 번 받기 전에는 믿지 않는다
+      const seen = new Set();
+      const got = (key, patch) => { seen.add(key); state = { ...state, ...patch, ready: seen.size === COLS.length + 1 }; if (state.ready) fn(state); };
+      const wait = { includeMetadataChanges: true };
+      const early = (key, s) => !seen.has(key) && s.metadata.fromCache;
+      const offs = [fb.onSnapshot(home, wait, s => {
+        if (early('settings', s)) return;
+        const settings = s.exists() ? s.data() : null;
+        if (!seen.has('settings') || JSON.stringify(settings) !== JSON.stringify(state.settings)) got('settings', { settings });
+      }, fail)];
+      for (const col of COLS) offs.push(fb.onSnapshot(fb.collection(home, col), wait, s => {
+        if (early(col, s) || (seen.has(col) && !s.docChanges().length)) return;
+        got(col, { [col]: Object.fromEntries(s.docs.map(d => [d.id, d.data()])) });
+      }, fail));
+      return () => offs.forEach(f => f());
+    },
+    async commit(ops) {
+      // 한 번에 500개까지만 묶을 수 있어서 나눠 보낸다
+      for (let i = 0; i < ops.length; i += 400) {
+        const b = fb.writeBatch(db);
+        for (const { col, id, data } of ops.slice(i, i + 400)) {
+          const ref = col === 'settings' ? home : fb.doc(home, col, id);
+          if (data) b.set(ref, JSON.parse(JSON.stringify({ ...data, by: who, at: Date.now() }))); else b.delete(ref);
+        }
+        await b.commit();
+      }
+    },
+  };
+}
+
+// 파일로 내려받고 불러오기 -------------------------------------------------
+const clean = ({ by, at, ...x }) => x;
+export function toFile(state) {
+  const list = o => Object.entries(o).map(([id, v]) => ({ ...clean(v), id }));
+  const map = o => Object.fromEntries(Object.entries(o).map(([id, v]) => [id, clean(v)]));
+  return { type: 'home-asset', version: 1, savedAt: new Date().toISOString(), settings: clean(state.settings || SETTINGS), assets: list(state.assets), plan: list(state.plan), goals: list(state.goals), months: map(state.months), snapshots: map(state.snapshots) };
+}
+export function checkFile(f) {
+  if (f?.type !== 'home-asset' || !Array.isArray(f.assets) || !Array.isArray(f.plan) || !f.settings?.members?.length) return '이 사이트에서 만든 자료 파일이 아니에요.';
+  const bad = [...f.assets, ...f.plan].find(x => !x.id || typeof x.name !== 'string' || !Number.isFinite(x.amount));
+  return bad ? `"${bad.name ?? '이름 없음'}"의 금액이나 이름이 잘못됐어요.` : null;
+}
+export function toOps(f) {
+  const ops = [{ col: 'settings', id: 'settings', data: f.settings }];
+  for (const col of ['assets', 'plan', 'goals']) for (const { id, ...data } of f[col] || []) ops.push({ col, id, data });
+  for (const col of ['months', 'snapshots']) for (const [id, data] of Object.entries(f[col] || {})) ops.push({ col, id, data });
+  return ops;
+}

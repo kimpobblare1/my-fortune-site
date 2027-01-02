@@ -1,2 +1,6 @@
 /target
 /dist
+
+# 가족용 페이지의 자료 파일은 절대 올리지 않는다
+home-asset*
+*.xlsx
