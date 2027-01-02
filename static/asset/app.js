@@ -1,6 +1,6 @@
-import * as C from './calc.js?v=20270102-2';
-import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js?v=20270102-2';
-import { connect, reason } from './auth.js?v=20270102-2';
+import * as C from './calc.js?v=20270102-3';
+import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js?v=20270102-3';
+import { connect, reason } from './auth.js?v=20270102-3';
 
 const root = document.getElementById('app');
 const preview = globalThis.HOME_ASSET_SEED || null;
@@ -105,16 +105,17 @@ addEventListener('resize', () => root.querySelectorAll('.chart').forEach(el => e
 // 한눈에 -------------------------------------------------------------------
 function home(total) {
   const rows = C.project({ ...opts(), months: 120 });
-  const auto = ui.at == null;
-  if (auto) {
+  // 직접 고르기 전에는 다음 1억을 모으는 달을 보여 준다
+  if (!ui.picked) {
     const next = (Math.floor(total / 10000) + 1) * 10000;
     ui.at = rows.find(r => r.m && r.total >= next)?.m ?? 12;
     if (ui.at > ui.span) ui.span = 120;
   }
   const when = h('span', { class: 'pick' }), sum = h('strong'), why = h('p', { class: 'small' });
-  const range = h('input', { type: 'range', min: 1, max: ui.span, 'aria-label': '언제까지', oninput: e => pick(+e.target.value) });
+  const range = h('input', { type: 'range', min: 1, max: ui.span, 'aria-label': '언제까지', oninput: e => choose(+e.target.value) });
   range.value = ui.at;
-  const graph = chart({ lines: [{ rows: rows.slice(0, ui.span + 1) }], past: true, onpick: pick });
+  const graph = chart({ lines: [{ rows: rows.slice(0, ui.span + 1) }], past: true, onpick: m => choose(m) });
+  const choose = m => { ui.picked = true; pick(m); };
   function pick(m) {
     ui.at = Math.max(1, Math.min(ui.span, m));
     const r = rows[ui.at];
@@ -129,11 +130,10 @@ function home(total) {
       h('div', { class: 'then' }, h('p', {}, '이대로 가면 ', when, '에는'), sum, why)),
     graph,
     h('div', { class: 'scrub' },
-      h('button', { type: 'button', 'aria-label': '한 달 앞', onclick: () => pick(ui.at - 1) }, '‹'), range,
-      h('button', { type: 'button', 'aria-label': '한 달 뒤', onclick: () => pick(ui.at + 1) }, '›'),
-      h('div', { class: 'span' }, [[36, '3년'], [60, '5년'], [120, '10년']].map(([n, t]) => h('button', { type: 'button', class: 'btn', css: 'border:0;color:inherit;font-weight:500', 'aria-pressed': String(ui.span === n), onclick: () => { ui.span = n; ui.at = Math.min(ui.at, n); draw(); } }, t))))];
+      h('button', { type: 'button', 'aria-label': '한 달 앞', onclick: () => choose(ui.at - 1) }, '‹'), range,
+      h('button', { type: 'button', 'aria-label': '한 달 뒤', onclick: () => choose(ui.at + 1) }, '›'),
+      h('div', { class: 'span' }, [[36, '3년'], [60, '5년'], [120, '10년']].map(([n, t]) => h('button', { type: 'button', class: 'btn', css: 'border:0;color:inherit;font-weight:500', 'aria-pressed': String(ui.span === n), onclick: () => { ui.span = n; ui.picked = true; ui.at = Math.min(ui.at, n); draw(); } }, t))))];
   pick(ui.at);
-  if (auto && !assets().length) ui.at = null;
 
   const own = C.byOwner(assets(), members());
   const owners = [...members().map(m => m.id), 'etc'].filter(id => own[id] > 0 || id !== 'etc');
@@ -432,7 +432,7 @@ function openFile() {
       const keep = new Set(toOps(data).map(o => o.col + '/' + o.id)), gone = [];
       for (const col of ['assets', 'plan', 'goals', 'months', 'snapshots']) for (const id of Object.keys(state[col])) if (!keep.has(col + '/' + id)) gone.push({ col, id, data: null });
       const ops = [...gone, ...toOps(data)], had = !!state.settings, back = had && inverse(state, ops);
-      filled = ''; ui.at = null; send(ops);
+      filled = ''; ui.picked = false; send(ops);
       toast(`자산 ${data.assets.length}개를 불러왔어요`, had && (() => { send(back); toast('되돌렸어요'); }));
     };
     if (!state.settings) return put();
@@ -443,7 +443,7 @@ function openFile() {
 function first() {
   if (state.seed) {
     let data; try { data = JSON.parse(state.seed); } catch { /* 깨진 자료는 건너뛰고 직접 고르게 한다 */ }
-    if (data && !checkFile(data)) { ui.at = null; screen(h('p', {}, '자료를 넣고 있어요. 잠깐만 기다려 주세요.')); send(toOps(data)); return; }
+    if (data && !checkFile(data)) { ui.picked = false; screen(h('p', {}, '자료를 넣고 있어요. 잠깐만 기다려 주세요.')); send(toOps(data)); return; }
   }
   root.replaceChildren(h('div', { class: 'gate' }, h('div', {}, h('h1', {}, '자료를 넣어 볼까요'), h('p', {}, '받아 둔 자료 파일을 고르면 엑셀 내용이 그대로 들어가요.'),
     h('button', { type: 'button', class: 'btn full', onclick: openFile }, '자료 파일 고르기'), btn('빈 상태로 시작하기', () => send([{ col: 'settings', id: 'settings', data: SETTINGS }])), h('button', { type: 'button', class: 'btn quiet', onclick: () => gate?.leave() }, '로그아웃'))));
