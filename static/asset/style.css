@@ -5,10 +5,12 @@
 --cover:#0f4a46;--cover-ink:#fff;--cover-soft:#a9cfc6;--cover-line:#2b6761;--cover-mark:#bfe8dc;
 --paper:#fff;--bg:#e6edeb;--ink:#152a2c;--soft:#566a6c;--line:#d5dfdd;--field:#f3f7f6;--act:#0f5c56;--act-ink:#fff;--warn:#b3301c;--warn-bg:#fbeae6;
 --m1:#257de0;--m2:#f47230;--m3:#00b894;--etc:#8b9a9c;--spend:#8b9a9c;--house:#7257c9;--save:#00836f;--left:#c6d3d0;
+--k-isa:#4146a9;--k-saving:#018e7d;--k-stock:#ef90ae;--k-bond:#b26235;--k-cash:#29c1f6;--k-p2p:#8e2464;--k-note:#a5bf3d;--k-house:#9b73db;--k-pension:#3d4d50;
 --gut:clamp(18px,4.5vw,40px)}
 @media(prefers-color-scheme:dark){:root{
 --cover:#0c3735;--cover-soft:#9cc4ba;--cover-line:#215450;--paper:#162122;--bg:#0d1516;--ink:#e9f0ef;--soft:#9db0b0;--line:#2b3a3b;--field:#1e2b2c;--act:#8ed6c8;--act-ink:#0b2624;--warn:#ff9a85;--warn-bg:#3a211c;
---m1:#338ced;--m2:#e76624;--m3:#00a888;--etc:#7d8d8f;--spend:#7d8d8f;--house:#9887ef;--save:#37a596;--left:#41504f}}
+--m1:#338ced;--m2:#e76624;--m3:#00a888;--etc:#7d8d8f;--spend:#7d8d8f;--house:#9887ef;--save:#37a596;--left:#41504f;
+--k-isa:#1070c5;--k-saving:#128263;--k-stock:#d47f8a;--k-bond:#94631a;--k-cash:#3babc5;--k-p2p:#905496;--k-note:#90a81e;--k-house:#9889f5;--k-pension:#c9d6d6}}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word}
@@ -92,10 +94,10 @@ section:last-child{border:0}
 .todo b{font-weight:700}.todo button:hover b{text-decoration:underline;text-underline-offset:4px}
 .todo .hot{background:var(--warn-bg);color:var(--warn);padding:13px 12px;border-radius:8px}.todo .hot span{color:inherit}
 
-/* 종류별 막대 */
-.bars li{display:grid;grid-template-columns:7.2em 1fr auto;align-items:center;gap:10px;padding:7px 0}
-.bars .track{height:16px}.bars i{display:block;height:16px;min-width:2px;border-radius:0 4px 4px 0;background:var(--save)}
-.bars .num{font-weight:700;text-align:right}
+/* 자산 종류별 색. 어느 둘이 붙어도 구분되는지 색각 이상까지 계산해서 골랐다 */
+.k-isa{background:var(--k-isa)}.k-saving{background:var(--k-saving)}.k-stock{background:var(--k-stock)}.k-bond{background:var(--k-bond)}.k-cash{background:var(--k-cash)}.k-p2p{background:var(--k-p2p)}.k-note{background:var(--k-note)}.k-house{background:var(--k-house)}.k-pension{background:var(--k-pension)}.k-etc{background:var(--etc)}
+.key .pct{width:3.2em;text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+@media(min-width:760px){.key.cols{grid-template-columns:1fr 1fr;column-gap:56px}.key.cols li{border-bottom:1px solid var(--line)}}
 
 /* 줄 목록 */
 .rows{border-top:2px solid var(--ink)}

@@ -1,6 +1,6 @@
-import * as C from './calc.js?v=20270103-1';
-import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js?v=20270103-1';
-import { connect, reason } from './auth.js?v=20270103-1';
+import * as C from './calc.js?v=20270103-2';
+import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js?v=20270103-2';
+import { connect, reason } from './auth.js?v=20270103-2';
 
 const root = document.getElementById('app');
 const preview = globalThis.HOME_ASSET_SEED || null;
@@ -140,7 +140,12 @@ function home(total) {
   const f = C.flow(currentMonth().items), kinds = C.KINDS.map(k => ({ ...k, sum: C.counted(assets()).filter(a => a.kind === k.id).reduce((s, a) => s + a.amount, 0) })).filter(k => k.sum && !k.debt).sort((a, b) => b.sum - a.sum);
   const cash = kinds.find(k => k.id === 'cash')?.sum || 0, spend = C.flow(plan()), out = spend.home + spend.out;
   const todo = C.todos({ assets: assets(), plan: plan(), month: state.months[thisYm()], todayIso: today(), setup: needSetup() });
+  const gross = kinds.reduce((s, k) => s + k.sum, 0), share = n => { const r = n / gross * 100; return r < 1 ? r.toFixed(1) + '%' : Math.round(r) + '%'; };
   return [cover, h('div', { class: 'wrap two' },
+    gross > 0 && h('section', { class: 'wide' }, h('div', { class: 'head' }, h('h2', {}, '자산 비중')),
+      split(kinds.map(k => ({ cls: 'k-' + k.id, name: k.name, n: k.sum, dark: ['cash', 'note', 'stock'].includes(k.id) }))),
+      h('ul', { class: 'key cols' }, kinds.map(k => h('li', {}, h('i', { class: 'chip k-' + k.id }), k.name, h('span', { class: 'num' }, won(k.sum)), h('span', { class: 'pct' }, share(k.sum))))),
+      gross !== total && h('p', { class: 'help', css: 'margin-top:8px' }, `대출 ${won(gross - total)}을 빼기 전 금액이에요.`)),
     todo.length > 0 && h('section', { class: 'wide' }, h('div', { class: 'head' }, h('h2', {}, '챙길 것')),
       h('ul', { class: 'todo' }, todo.map(t => h('li', {}, h('button', { type: 'button', class: t.level > 1 && 'hot', onclick: () => doTodo(t) }, h('b', {}, t.title, t.amount ? ` (${won(t.amount)})` : ''), h('span', { class: 'soft small' }, t.body)))))),
     h('section', {}, h('div', { class: 'head' }, h('h2', {}, '누가 얼마')),
@@ -148,10 +153,8 @@ function home(total) {
       h('ul', { class: 'key' }, owners.map(id => h('li', {}, h('i', { class: 'chip ' + colorOf(id) }), nameOf(id), h('span', { class: 'num' }, won(own[id])))))),
     h('section', {}, h('div', { class: 'head' }, h('h2', {}, `${+thisYm().slice(5)}월 월급은 이렇게`)),
       flowSplit(f), flowKey(f)),
-    h('section', {}, h('div', { class: 'head' }, h('h2', {}, '어디에 있나')),
-      h('ul', { class: 'bars' }, kinds.map(k => h('li', {}, h('span', {}, k.name), h('span', { class: 'track' }, h('i', { css: `width:${k.sum / kinds[0].sum * 100}%` })), h('span', { class: 'num' }, won(k.sum)))))),
-    h('section', {}, h('div', { class: 'head' }, h('h2', {}, '우리집 체력')),
-      h('ul', { class: 'key' },
+    h('section', { class: 'wide' }, h('div', { class: 'head' }, h('h2', {}, '우리집 체력')),
+      h('ul', { class: 'key cols' },
         h('li', {}, '월급에서 모으는 비율', h('span', { class: 'num' }, `${Math.round(f.rate * 100)}%`)),
         out > 0 && h('li', {}, '현금으로 버틸 수 있는 기간', h('span', { class: 'num' }, `${(cash / out).toFixed(1)}달`)),
         h('li', {}, '1년 예상 이자(세금 뺀 값)', h('span', { class: 'num' }, won(Math.round(C.yearInterest(assets(), assume()))))),
@@ -160,7 +163,7 @@ function home(total) {
 function split(parts, over) {
   const all = parts.reduce((s, p) => s + Math.max(0, p.n), 0);
   return h('div', { class: 'split', role: 'img', 'aria-label': parts.map(p => `${p.name} ${Math.round(p.n / all * 100)}%`).join(', ') },
-    parts.filter(p => p.n > 0).map(p => { const r = p.n / all * 100; return h('i', { class: `${p.cls}${p.dark ? ' dark' : ''}`, css: `width:${r}%`, title: `${p.name} ${won(p.n)} (${Math.round(r)}%)` }, r >= 13 && !over ? `${Math.round(r)}%` : ''); }));
+    parts.filter(p => p.n > 0).map(p => { const r = p.n / all * 100; return h('i', { class: `${p.cls}${p.dark ? ' dark' : ''}`, css: `width:${r}%`, title: `${p.name} ${won(p.n)} (${Math.round(r)}%)` }, r >= 11 && !over ? `${Math.round(r)}%` : ''); }));
 }
 const flowSplit = f => split([{ cls: 'c-home', name: '주거비', n: f.home }, { cls: 'c-out', name: '지출', n: f.out, dark: true }, { cls: 'c-save', name: '저축', n: f.save }, { cls: 'c-left', name: '남는 돈', n: f.left, dark: true }], f.left < 0);
 const flowKey = f => h('ul', { class: 'key' }, [['c-home', '주거비', f.home], ['c-out', '지출', f.out], ['c-save', '저축', f.save], ['c-left', f.left < 0 ? '모자란 돈' : '남는 돈', f.left]].map(([c, t, n]) => h('li', {}, h('i', { class: 'chip ' + c }), t, h('span', { class: 'num' + (n < 0 ? ' minus' : '') }, won(n)))));
