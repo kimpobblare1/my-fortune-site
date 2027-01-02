@@ -70,6 +70,29 @@ export function flow(items) {
   return { ...s, left: s.in - s.home - s.out - s.save, rate: s.in ? s.save / s.in : 0 };
 }
 
+// 매달 1일: 그 달 저축을 자산에 더한다 ------------------------------------------
+// 이 달부터 저절로 더한다. 그 전 달 저축은 처음 적은 금액에 이미 들어 있다고 본다
+export const AUTO_FROM = '2027-02';
+const round = n => Math.round(n * 1e4) / 1e4;
+// assets: 읽어 온 자산 { id: 내용 또는 null }. 만기가 있는 달부터는 더 넣지 않고, 연결된 적 없는 저축은 자산을 새로 만든다
+export const saveTarget = i => i.asset || 'save-' + i.id;
+export function applyMonth(ym, items, assets, members) {
+  const next = {}, applied = {}, links = {};
+  items.filter(i => i.kind === 'save' && i.amount > 0).forEach((i, k) => {
+    const id = saveTarget(i);
+    let a = next[id] || assets[id];
+    if (!a) {
+      if (i.asset) return;
+      a = { owner: members.find(m => i.name.includes(m.name))?.id || 'etc', name: i.name, kind: 'saving', amount: 0, rate: null, due: null, memo: '', taxFree: /미래적금|도약/.test(i.name), excluded: false, order: Date.now() + k };
+    }
+    if (a.due && a.due.slice(0, 7) <= ym) return;
+    if (!i.asset) links[i.id] = id;
+    next[id] = { ...a, amount: round(a.amount + i.amount), formula: null };
+    applied[id] = round((applied[id] || 0) + i.amount);
+  });
+  return { assets: next, applied, links, items: items.map(i => links[i.id] ? { ...i, asset: links[i.id] } : i) };
+}
+
 // 앞으로 계산 -----------------------------------------------------------
 // 한 칸은 한 달. 다음 달부터 저축이 들어가고, 이자는 세금을 뺀 만큼만 붙는다.
 // 만기가 있는 돈은 단리로 쌓였다가 만기에 원금과 이자를 합쳐 재예치 금리로 옮긴다.
@@ -138,7 +161,7 @@ export function yearInterest(assets, assume) {
 }
 
 // 챙길 것 ---------------------------------------------------------------
-export function todos({ assets, plan, month, todayIso, setup }) {
+export function todos({ assets, plan, todayIso, setup }) {
   const out = [], left = flow(plan).left;
   if (setup) out.push({ id: 'setup', level: 2, type: 'setup', title: '한 번만 확인해 주세요', body: '미래적금, 주거비, ISA를 누르면 한 번에 정리할 수 있어요.' });
   if (left < 0) out.push({ id: 'short', level: 2, type: 'month', amount: -left, title: '매달 돈이 모자라요', body: '들어오는 돈보다 쓰고 모으는 돈이 많아요. 월급·저축의 금액을 확인해 주세요.' });
@@ -148,13 +171,11 @@ export function todos({ assets, plan, month, todayIso, setup }) {
     else if (d <= 60) out.push({ id: 'due-' + a.id, level: 2, type: 'asset', target: a.id, title: `${a.name} 만기가 ${d ? d + '일 남았어요' : '오늘이에요'}`, body: `${dayText(a.due)}에 끝나요. 다음에 어디에 넣을지 정해 두면 쉬는 날이 없어요.` });
   }
   for (const s of plan.filter(i => i.kind === 'save' && !assets.some(a => a.id === i.asset)))
-    out.push({ id: 'link-' + s.id, level: 1, type: 'link', target: s.id, title: `${s.name} 잔액이 자산 목록에 없어요`, body: '매달 넣고 있다면 지금까지 모은 금액도 적어 주세요. 총액이 그만큼 커져요.' });
-  const idle = counted(assets).filter(a => a.kind === 'cash' && !a.rate);
+    out.push({ id: 'link-' + s.id, level: 1, type: 'link', target: s.id, title: `${s.name} 잔액이 자산 목록에 없어요`, body: '지금까지 모은 금액이 있으면 적어 주세요. 안 적으면 다음 달 1일부터 0원에서 쌓여요.' });
+  const idle = counted(assets).filter(a => ['cash', 'saving', 'note', 'bond'].includes(a.kind) && !a.rate);
   const sum = idle.reduce((s, a) => s + a.amount, 0);
-  if (sum >= 100) out.push({ id: 'idle', level: 1, type: 'asset', target: idle.sort((a, b) => b.amount - a.amount)[0].id, amount: sum, title: '금리를 안 적은 현금이 있어요', body: `${idle.map(a => a.name).join(', ')}에 금리를 적으면 예상 금액이 더 정확해져요.` });
+  if (sum >= 100) out.push({ id: 'idle', level: 1, type: 'asset', target: idle.sort((a, b) => b.amount - a.amount)[0].id, amount: sum, title: '금리를 안 적은 돈이 있어요', body: `${idle.map(a => a.name).join(', ')}에 금리를 적으면 예상 금액이 더 정확해져요.` });
   const loan = plan.find(i => (i.kind === 'out' || i.kind === 'home') && /이자|대출/.test(i.name));
   if (loan && !assets.some(a => kindOf(a.kind).debt)) out.push({ id: 'debt', level: 1, type: 'debt', title: '이자는 나가는데 대출이 목록에 없어요', body: '남은 대출을 적으면 빚을 뺀 진짜 재산을 볼 수 있어요.' });
-  if (month && !month.applied && month.items.some(i => i.kind === 'save' && i.asset))
-    out.push({ id: 'apply', level: 1, type: 'apply', title: '이번 달 저축을 자산에 더했나요?', body: '월급·저축 화면에서 한 번에 더할 수 있어요.' });
   return out.sort((a, b) => b.level - a.level);
 }

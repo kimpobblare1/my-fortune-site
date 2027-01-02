@@ -1,6 +1,6 @@
-import * as C from './calc.js?v=20270103-2';
-import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js?v=20270103-2';
-import { connect, reason } from './auth.js?v=20270103-2';
+import * as C from './calc.js?v=20270103-3';
+import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js?v=20270103-3';
+import { connect, reason } from './auth.js?v=20270103-3';
 
 const root = document.getElementById('app');
 const preview = globalThis.HOME_ASSET_SEED || null;
@@ -77,8 +77,31 @@ function fillMonths() {
     for (; m <= ym; m = C.addMonths(m, 1)) if (!state.months[m]) ops.push({ col: 'months', id: m, data: { items: items.map(strip), applied: null } });
   }
   if (!state.snapshots[ym] && assets().length) ops.push({ col: 'snapshots', id: ym, data: snapOf(assets()) });
-  if (ops.length) send(ops);
+  return ops.length ? send(ops) : null;
 }
+// 매달 1일이 지나 처음 열릴 때, 아직 안 더한 달의 저축을 차례로 자산에 더한다
+let adding = false;
+async function monthly() {
+  if (adding || !state?.ready || !state.settings) return;
+  adding = true;
+  try {
+    await fillMonths();
+    const all = { ...state.assets }; let sum = 0, last;
+    for (let m = C.AUTO_FROM; m <= thisYm(); m = C.addMonths(m, 1)) {
+      const rec = state?.months[m];
+      if (!rec || rec.applied || rec.skip) continue;
+      const r = await store.addSaves(m, members());
+      if (!r) continue;
+      Object.assign(all, r.assets);
+      if (m === thisYm() || !state.snapshots[m]) await send([{ col: 'snapshots', id: m, data: { ...snapOf(list(all)), date: m === thisYm() ? today() : m + '-01' } }]);
+      const n = Object.values(r.applied).reduce((s, x) => s + x, 0);
+      if (n) { sum += n; last = m; }
+    }
+    if (sum) toast(`${+last.slice(5)}월 저축까지 ${won(sum)}을 자산에 더했어요`);
+  } catch (e) { console.error(e); /* 인터넷이 끊겼으면 다음에 열 때 다시 한다 */ } finally { adding = false; }
+}
+setInterval(monthly, 600000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) monthly(); });
 const strip = ({ by, at, ...x }) => x;
 
 // 전체 그리기 ---------------------------------------------------------------
@@ -139,7 +162,7 @@ function home(total) {
   const owners = [...members().map(m => m.id), 'etc'].filter(id => own[id] > 0 || id !== 'etc');
   const f = C.flow(currentMonth().items), kinds = C.KINDS.map(k => ({ ...k, sum: C.counted(assets()).filter(a => a.kind === k.id).reduce((s, a) => s + a.amount, 0) })).filter(k => k.sum && !k.debt).sort((a, b) => b.sum - a.sum);
   const cash = kinds.find(k => k.id === 'cash')?.sum || 0, spend = C.flow(plan()), out = spend.home + spend.out;
-  const todo = C.todos({ assets: assets(), plan: plan(), month: state.months[thisYm()], todayIso: today(), setup: needSetup() });
+  const todo = C.todos({ assets: assets(), plan: plan(), todayIso: today(), setup: needSetup() });
   const gross = kinds.reduce((s, k) => s + k.sum, 0), share = n => { const r = n / gross * 100; return r < 1 ? r.toFixed(1) + '%' : Math.round(r) + '%'; };
   return [cover, h('div', { class: 'wrap two' },
     gross > 0 && h('section', { class: 'wide' }, h('div', { class: 'head' }, h('h2', {}, '자산 비중')),
@@ -172,7 +195,6 @@ function doTodo(t) {
   if (t.type === 'debt') return assetForm(null, { kind: 'debt', name: '대출' });
   if (t.type === 'setup') return setupForm();
   if (t.type === 'month') { ui.base = true; return go('month'); }
-  if (t.type === 'apply') { ui.base = false; ui.ym = thisYm(); return go('month'); }
   const s = { id: t.target, ...state.plan[t.target] };
   assetForm(null, { name: s.name, kind: 'saving', taxFree: /미래적금|도약/.test(s.name) }, id => [{ col: 'plan', id: s.id, data: { ...strip(state.plan[s.id]), asset: id } }, ...monthLink(s.id, id)]);
 }
@@ -270,7 +292,9 @@ const SIDE = [['in', '들어온 돈'], ['home', '주거비'], ['out', '지출'],
 function monthPage(total) {
   const ym = ui.ym ||= thisYm(), m = currentMonth(ym), items = ui.base ? plan() : m.items, f = C.flow(items);
   const first = Object.keys(state.months).sort()[0] || thisYm(), max = C.addMonths(thisYm(), 1);
-  const linked = items.filter(i => i.kind === 'save' && state.assets[i.asset]);
+  // 1일에 저절로 더해지는 저축 안내
+  const added = Object.values(m.applied || {}).reduce((s, x) => s + x, 0), mon = `${+ym.slice(5)}월`, autoOn = Object.values(C.applyMonth(ym, m.items, state.assets, members()).applied).reduce((s, x) => s + x, 0);
+  const note = (t, ...b) => h('div', { class: 'note' }, h('p', {}, t), ...b);
   const years = Object.entries(state.months).filter(([k]) => k <= thisYm()).sort().reverse().slice(0, 24);
   const sums = years.map(([, x]) => C.flow(x.items)).reduce((s, x) => ({ in: s.in + x.in, home: s.home + x.home, out: s.out + x.out, save: s.save + x.save, left: s.left + x.left }), { in: 0, home: 0, out: 0, save: 0, left: 0 });
   return [slim(total), h('div', { class: 'wrap two' },
@@ -283,9 +307,11 @@ function monthPage(total) {
         h('div', { class: 'seg', role: 'group', 'aria-label': '보기' }, [[false, '달마다'], [true, '매달 기본값']].map(([b, t]) => h('button', { type: 'button', 'aria-pressed': String(ui.base === b), onclick: () => { ui.base = b; draw(); } }, t))),
         ui.base ? h('p', {}, '새 달이 되면 이 값으로 시작해요. "앞으로" 예상도 여기 적힌 저축으로 계산해요.') : m.draft && h('p', {}, '아직 기록이 없어서 기본값을 보여 드려요. 하나라도 고치면 이 달 기록으로 남아요.')),
       flowSplit(f), flowKey(f),
-      !ui.base && ym === thisYm() && linked.length > 0 && (m.applied
-        ? h('div', { class: 'note' }, h('p', {}, '이 달 저축을 자산에 더해 뒀어요.'), btn('더한 것 빼기', () => applySave(ym, m, linked, -1)))
-        : h('div', { class: 'note' }, h('p', {}, '통장에 저축이 들어갔나요? 누르면 연결된 자산 금액이 한 번에 늘어나요.'), btn('저축을 자산에 더하기', () => applyForm(ym, m, linked), 'full')))),
+      ui.base ? note('매달 1일이 되면 여기 적힌 저축이 자산에 저절로 더해져요.')
+        : added ? note(`${mon} 저축 ${won(added)}을 자산에 더했어요.`, btn('더한 것 빼기', () => takeBack(ym, m)))
+        : ym > thisYm() ? note(`${mon} 1일이 되면 저축 ${won(autoOn)}이 자산에 저절로 더해져요.`)
+        : m.applied || !autoOn ? null
+        : note(m.skip ? `${mon} 저축은 자산에 더하지 않았어요.` : `${mon} 저축은 처음 적은 금액에 이미 들어 있는 걸로 봤어요. ${+C.AUTO_FROM.slice(5)}월부터는 매달 1일에 저절로 더해져요.`, btn(`${mon} 저축도 더하기`, () => applyForm(ym, m)))),
     SIDE.map(([k, t]) => h('section', {}, h('div', { class: 'head' }, h('h2', {}, t), btn('추가', () => itemForm(null, k, ym))),
       h('div', { class: 'rows' }, items.filter(i => C.sideOf(i) === k).map(i => h('button', { type: 'button', class: 'row', onclick: () => itemForm(i, k, ym) }, h('b', {}, i.name), h('span', { class: 'num' }, won(i.amount)),
         (i.memo || k === 'save') && h('span', { class: 'sub inline' }, k === 'save' && h('span', {}, state.assets[i.asset] ? `${state.assets[i.asset].name}에 쌓여요` : '연결된 자산이 없어요'), i.memo && h('span', {}, i.memo)))),
@@ -296,19 +322,21 @@ function monthPage(total) {
         h('tbody', {}, years.map(([k, x]) => { const s = C.flow(x.items); return h('tr', { class: !ui.base && k === ym && 'on' }, h('td', {}, h('button', { type: 'button', onclick: () => { ui.ym = k; ui.base = false; draw(); scrollTo(0, 0); } }, ymText(k))), [s.in, s.home, s.out, s.save, s.left].map(n => h('td', { class: n < 0 && 'minus' }, brief(n))), h('td', {}, Math.round(s.rate * 100) + '%')); })),
         years.length > 1 && h('tfoot', {}, h('tr', {}, h('td', {}, '합계'), [sums.in, sums.home, sums.out, sums.save, sums.left].map(n => h('td', { class: n < 0 && 'minus' }, brief(n))), h('td', {}, Math.round(sums.in ? sums.save / sums.in * 100 : 0) + '%')))))))];
 }
-function applyForm(ym, m, linked) {
+function applyForm(ym, m) {
+  const r = C.applyMonth(ym, m.items, state.assets, members());
   form({
-    title: '저축을 자산에 더하기', saveText: '더하기',
-    body: [h('ul', { class: 'key' }, linked.map(i => { const a = state.assets[i.asset]; return h('li', {}, a.name, h('span', { class: 'num' }, `${won(a.amount)} → ${won(a.amount + i.amount)}`)); })), h('p', { class: 'help' }, '이미 이번 달 저축까지 넣어서 금액을 적어 뒀다면 누르지 마세요. 두 번 더해져요.')],
-    save: () => applySave(ym, m, linked, 1),
+    title: `${+ym.slice(5)}월 저축 더하기`, saveText: '더하기',
+    body: [h('ul', { class: 'key' }, Object.entries(r.assets).map(([id, a]) => h('li', {}, a.name, h('span', { class: 'num' }, `${won(state.assets[id]?.amount || 0)} → ${won(a.amount)}`)))), h('p', { class: 'help' }, '이미 이 달 저축까지 넣어서 금액을 적어 뒀다면 누르지 마세요. 두 번 더해져요.')],
+    save: async () => {
+      // 이 달 기록이 아직 없으면 먼저 만든다
+      if (!state.months[ym]) { const { draft, ...rest } = m; await send([{ col: 'months', id: ym, data: rest }]); }
+      try { const x = await store.addSaves(ym, members()); if (x) { toast('저축을 자산에 더했어요'); await send([{ col: 'snapshots', id: thisYm(), data: snapOf(list({ ...state.assets, ...x.assets })) }]); } } catch { toast('더하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+    },
   });
 }
-function applySave(ym, m, linked, way) {
-  const add = {};
-  if (way > 0) for (const i of linked) add[i.asset] = (add[i.asset] || 0) + i.amount; else Object.assign(add, m.applied);
-  const ops = Object.entries(add).filter(([id]) => state.assets[id]).map(([id, n]) => ({ col: 'assets', id, data: { ...strip(state.assets[id]), amount: Math.round((state.assets[id].amount + n * way) * 1e4) / 1e4, formula: null } }));
-  const { draft, ...rest } = strip(m);
-  change([...ops, { col: 'months', id: ym, data: { ...rest, applied: way > 0 ? add : null } }], way > 0 ? '저축을 자산에 더했어요' : '더한 만큼 뺐어요');
+function takeBack(ym, m) {
+  const ops = Object.entries(m.applied).filter(([id]) => state.assets[id]).map(([id, n]) => ({ col: 'assets', id, data: { ...strip(state.assets[id]), amount: Math.max(0, Math.round((state.assets[id].amount - n) * 1e4) / 1e4), formula: null } }));
+  change([...ops, { col: 'months', id: ym, data: { ...strip(m), applied: null, skip: true } }], '더한 만큼 뺐어요');
 }
 function itemForm(i, kind, ym) {
   const v = i || { kind, name: '', memo: '' }, base = ui.base;
@@ -333,6 +361,14 @@ function itemForm(i, kind, ym) {
     if (where !== 'month') ops.push({ col: 'plan', id, data });
     if (where !== 'plan') {
       const { draft, ...m } = strip(currentMonth(at)), old = m.items.some(x => x.id === id);
+      // 이미 자산에 더한 달의 저축을 고치면 자산도 그만큼 맞춘다
+      if (m.applied && kind === 'save') {
+        const was = m.items.find(x => x.id === id), fix = {}, applied = { ...m.applied };
+        if (was && applied[was.asset] >= was.amount) fix[was.asset] = -was.amount;
+        if (data?.asset) fix[data.asset] = (fix[data.asset] || 0) + data.amount;
+        for (const [a, n] of Object.entries(fix)) if (n && state.assets[a]) { applied[a] = (applied[a] || 0) + n; ops.push({ col: 'assets', id: a, data: { ...strip(state.assets[a]), amount: Math.max(0, Math.round((state.assets[a].amount + n) * 1e4) / 1e4), formula: null } }); }
+        m.applied = applied;
+      }
       ops.push({ col: 'months', id: at, data: { ...m, items: !data ? m.items.filter(x => x.id !== id) : old ? m.items.map(x => x.id === id ? { ...data, id } : x) : [...m.items, { ...data, id }] } });
     }
     change(ops, message);
@@ -424,7 +460,7 @@ function futurePage(total) {
         h('li', {}, '주식·ISA·연금 연 수익률', h('span', { class: 'num' }, `${as.stock}%`)),
         h('li', {}, '만기 뒤 다시 넣을 금리', h('span', { class: 'num' }, `연 ${as.reinvest}%`)),
         h('li', {}, '이자에서 떼는 세금', h('span', { class: 'num' }, `${as.tax}%`))),
-      h('p', { class: 'help', css: 'margin-top:8px;max-width:46em' }, '다음 달부터 기본값의 저축이 들어간다고 보고 계산해요. 금리를 안 적은 돈은 늘지 않는 걸로, 저축은 만기 뒤에도 같은 금액으로 이어지는 걸로 봐요. 온투업은 원금 손실, 달러 자산은 환율에 따라 실제와 달라질 수 있어요. 남는 돈과 총액에서 뺀 돈은 넣지 않았어요.')))];
+      h('p', { class: 'help', css: 'margin-top:8px;max-width:46em' }, '다음 달부터 매달 1일에 기본값의 저축이 들어간다고 보고 계산해요. 금리를 안 적은 돈은 늘지 않는 걸로, 저축은 만기 뒤에도 같은 금액으로 이어지는 걸로 봐요. 온투업은 원금 손실, 달러 자산은 환율에 따라 실제와 달라질 수 있어요. 남는 돈과 총액에서 뺀 돈은 넣지 않았어요.')))];
 }
 function goalForm(g) {
   const v = g || { name: '', amount: '' };
@@ -589,7 +625,7 @@ const show = s => {
   try { draw(); } catch (e) { console.error(e); screen(h('p', {}, '화면을 여는 중에 문제가 생겼어요. 새로고침해 주세요.'), btn('새로고침', () => location.reload(), 'full')); return; }
   // 여러 묶음이 나눠서 들어오므로 다 들어온 뒤에 이번 달 기록을 만든다
   clearTimeout(fillTimer);
-  if (preview) fillMonths(); else fillTimer = setTimeout(() => { if (!state?.ready) return; fillMonths(); askSetup(); }, 600);
+  fillTimer = setTimeout(() => { if (!state?.ready) return; monthly(); if (!preview) askSetup(); }, preview ? 0 : 600);
 };
 export async function start(config, hook) {
   if (preview) { store = memoryStore(preview); store.subscribe(show); return; }

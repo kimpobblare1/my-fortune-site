@@ -5,6 +5,8 @@ export const COLS = ['assets', 'plan', 'months', 'snapshots', 'goals'];
 export const SETTINGS = { members: [{ id: 'm1', name: '나' }, { id: 'm2', name: '배우자' }], assume: { reinvest: 3, stock: 0, tax: 15.4 } };
 const blank = () => ({ ready: false, settings: null, assets: {}, plan: {}, months: {}, snapshots: {}, goals: {} });
 
+import { applyMonth, saveTarget } from './calc.js?v=20270103-3';
+
 // 되돌리기용: 바꾸기 전 모습
 export const inverse = (state, ops) => ops.map(({ col, id }) => ({ col, id, data: col === 'settings' ? state.settings : state[col][id] ?? null })).reverse();
 
@@ -21,6 +23,13 @@ export function memoryStore(seed) {
         if (data) next[col][id] = structuredClone(data); else delete next[col][id];
       }
       state = next; listen(state);
+    },
+    async addSaves(ym, members) {
+      const m = state.months[ym];
+      if (!m || m.applied) return null;
+      const r = applyMonth(ym, m.items, state.assets, members);
+      await store.commit([...Object.entries(r.assets).map(([id, data]) => ({ col: 'assets', id, data })), ...Object.entries(r.links).filter(([id]) => state.plan[id]).map(([id, asset]) => ({ col: 'plan', id, data: { ...state.plan[id], asset } })), { col: 'months', id: ym, data: { ...m, items: r.items, applied: r.applied, skip: null } }]);
+      return r;
     },
   };
   if (seed) store.commit(toOps(seed));
@@ -61,6 +70,19 @@ export function fireStore(fb, db, who) {
         await b.commit();
       }
     },
+    // 그 달 저축을 자산에 더한다. 서버에서 '아직 안 더했는지'를 확인하고 한 번에 쓰기 때문에, 둘이 동시에 열어도 한 번만 더해진다
+    addSaves: (ym, members) => fb.runTransaction(db, async t => {
+      const month = fb.doc(home, 'months', ym), got = await t.get(month);
+      if (!got.exists() || got.data().applied) return null;
+      const m = got.data(), saves = m.items.filter(i => i.kind === 'save'), assets = {}, plans = {};
+      for (const id of new Set(saves.map(saveTarget))) { const s = await t.get(fb.doc(home, 'assets', id)); assets[id] = s.exists() ? s.data() : null; }
+      for (const i of saves) if (!i.asset) { const s = await t.get(fb.doc(home, 'plan', i.id)); plans[i.id] = s.exists() ? s.data() : null; }
+      const r = applyMonth(ym, m.items, assets, members), stamp = { by: who, at: Date.now() };
+      for (const [id, a] of Object.entries(r.assets)) t.set(fb.doc(home, 'assets', id), { ...a, ...stamp });
+      for (const [id, asset] of Object.entries(r.links)) if (plans[id]) t.set(fb.doc(home, 'plan', id), { ...plans[id], asset, ...stamp });
+      t.set(month, { ...m, items: r.items, applied: r.applied, skip: null, ...stamp });
+      return r;
+    }),
   };
 }
 

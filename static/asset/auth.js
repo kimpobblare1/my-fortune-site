@@ -1,6 +1,6 @@
 // 이메일 인증. 비밀번호 없이, 메일로 받은 링크로만 들어온다.
-import { firebaseConfig } from './config.js?v=20270103-2';
-import { fireStore } from './store.js?v=20270103-2';
+import { firebaseConfig } from './config.js?v=20270103-3';
+import { fireStore } from './store.js?v=20270103-3';
 
 const keep = key => ({
   get() { try { return localStorage.getItem(key) || ''; } catch { return ''; } },
@@ -26,7 +26,7 @@ export const reason = e => WHY[e?.code] || `로그인하지 못했어요. (${e?.
 
 export async function connect(config = firebaseConfig, hook) {
   if (!config) return null;
-  const fb = await import('./firebase.js?v=20270103-2');
+  const fb = await import('./firebase.js?v=20270103-3');
   const app = fb.initializeApp(config);
   const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
   auth.languageCode = 'ko';
