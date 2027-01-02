@@ -1,6 +1,6 @@
-import * as C from './calc.js';
-import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js';
-import { connect, reason } from './auth.js';
+import * as C from './calc.js?v=20270102-2';
+import { memoryStore, inverse, toFile, checkFile, toOps, SETTINGS } from './store.js?v=20270102-2';
+import { connect, reason } from './auth.js?v=20270102-2';
 
 const root = document.getElementById('app');
 const preview = globalThis.HOME_ASSET_SEED || null;
@@ -105,7 +105,8 @@ addEventListener('resize', () => root.querySelectorAll('.chart').forEach(el => e
 // 한눈에 -------------------------------------------------------------------
 function home(total) {
   const rows = C.project({ ...opts(), months: 120 });
-  if (ui.at == null) {
+  const auto = ui.at == null;
+  if (auto) {
     const next = (Math.floor(total / 10000) + 1) * 10000;
     ui.at = rows.find(r => r.m && r.total >= next)?.m ?? 12;
     if (ui.at > ui.span) ui.span = 120;
@@ -132,6 +133,7 @@ function home(total) {
       h('button', { type: 'button', 'aria-label': '한 달 뒤', onclick: () => pick(ui.at + 1) }, '›'),
       h('div', { class: 'span' }, [[36, '3년'], [60, '5년'], [120, '10년']].map(([n, t]) => h('button', { type: 'button', class: 'btn', css: 'border:0;color:inherit;font-weight:500', 'aria-pressed': String(ui.span === n), onclick: () => { ui.span = n; ui.at = Math.min(ui.at, n); draw(); } }, t))))];
   pick(ui.at);
+  if (auto && !assets().length) ui.at = null;
 
   const own = C.byOwner(assets(), members());
   const owners = [...members().map(m => m.id), 'etc'].filter(id => own[id] > 0 || id !== 'etc');
@@ -525,7 +527,16 @@ async function arrive(url) {
 }
 
 let off;
-const show = s => { state = s; if (s.ready) { draw(); fillMonths(); } };
+let fillTimer;
+const show = s => {
+  state = s;
+  if (!s.ready) return;
+  // 그리다가 문제가 생기면 멈춰 있지 말고 알려 준다
+  try { draw(); } catch (e) { console.error(e); screen(h('p', {}, '화면을 여는 중에 문제가 생겼어요. 새로고침해 주세요.'), btn('새로고침', () => location.reload(), 'full')); return; }
+  // 여러 묶음이 나눠서 들어오므로 다 들어온 뒤에 이번 달 기록을 만든다
+  clearTimeout(fillTimer);
+  if (preview) fillMonths(); else fillTimer = setTimeout(() => { if (state?.ready) fillMonths(); }, 600);
+};
 export async function start(config, hook) {
   if (preview) { store = memoryStore(preview); store.subscribe(show); return; }
   if (window.top !== window.self) { root.replaceChildren(); return; }
