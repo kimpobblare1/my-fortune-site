@@ -40,8 +40,9 @@ export function fireStore(fb, db, who) {
       const early = (key, s) => !seen.has(key) && s.metadata.fromCache;
       const offs = [fb.onSnapshot(home, wait, s => {
         if (early('settings', s)) return;
-        const settings = s.exists() ? s.data() : null;
-        if (!seen.has('settings') || JSON.stringify(settings) !== JSON.stringify(state.settings)) got('settings', { settings });
+        // seed: 데이터베이스에 미리 넣어 둔 첫 자료. 설정을 저장하면 그 자리를 덮어써서 저절로 사라진다
+        const data = s.exists() ? s.data() : null, settings = data?.members ? data : null;
+        if (!seen.has('settings') || JSON.stringify(settings) !== JSON.stringify(state.settings)) got('settings', { settings, seed: settings ? null : data?.seed });
       }, fail)];
       for (const col of COLS) offs.push(fb.onSnapshot(fb.collection(home, col), wait, s => {
         if (early(col, s) || (seen.has(col) && !s.docChanges().length)) return;

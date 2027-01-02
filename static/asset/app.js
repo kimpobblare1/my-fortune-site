@@ -439,6 +439,10 @@ function openFile() {
   input.click();
 }
 function first() {
+  if (state.seed) {
+    let data; try { data = JSON.parse(state.seed); } catch { /* 깨진 자료는 건너뛰고 직접 고르게 한다 */ }
+    if (data && !checkFile(data)) { ui.at = null; screen(h('p', {}, '자료를 넣고 있어요. 잠깐만 기다려 주세요.')); send(toOps(data)); return; }
+  }
   root.replaceChildren(h('div', { class: 'gate' }, h('div', {}, h('h1', {}, '자료를 넣어 볼까요'), h('p', {}, '받아 둔 자료 파일을 고르면 엑셀 내용이 그대로 들어가요.'),
     h('button', { type: 'button', class: 'btn full', onclick: openFile }, '자료 파일 고르기'), btn('빈 상태로 시작하기', () => send([{ col: 'settings', id: 'settings', data: SETTINGS }])), h('button', { type: 'button', class: 'btn quiet', onclick: () => gate?.leave() }, '로그아웃'))));
 }
